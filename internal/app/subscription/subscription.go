@@ -105,6 +105,7 @@ func (s *SubscriptionService) Delete(ctx context.Context, request models.DeleteS
 		return models.NewUnprocessableContentError(errors.New("not allowed to delete successfully notified subscription"))
 	}
 
+	// TODO: race condition on concurrent deletes for the same match, see docs/subscription-delete-race-condition.md
 	subscriptions, err := s.subscriptionRepository.List(ctx, match.ID)
 	if err != nil {
 		return fmt.Errorf("failed to check other subscriptions presence: %w", err)
