@@ -105,45 +105,40 @@ func (s *SubscriptionService) Delete(ctx context.Context, request models.DeleteS
 		return models.NewUnprocessableContentError(errors.New("not allowed to delete successfully notified subscription"))
 	}
 
-	err = s.subscriptionRepository.Delete(ctx, subscription.ID)
+	subscriptions, err := s.subscriptionRepository.List(ctx, match.ID)
 	if err != nil {
-		return fmt.Errorf("failed to delete subscription: %w", err)
+		return fmt.Errorf("failed to check other subscriptions presence: %w", err)
 	}
 
-	s.logger.Debug().Uint("subscription_id", subscription.ID).Msg("subscription deleted")
+	if hasOtherSubscriptions(subscriptions, subscription.ID) {
+		if err := s.subscriptionRepository.Delete(ctx, subscription.ID); err != nil {
+			return fmt.Errorf("failed to delete subscription: %w", err)
+		}
 
-	otherSubscriptions, errList := s.subscriptionRepository.List(ctx, match.ID)
-	if errList != nil {
-		s.logger.Error().Err(err).Uint("match_id", match.ID).Msg("failed to check other subscriptions presence")
+		s.logger.Debug().Uint("subscription_id", subscription.ID).Msg("subscription deleted")
+
 		return nil
 	}
 
-	if len(otherSubscriptions) > 0 {
-		s.logger.Debug().Uint("match_id", match.ID).Msg("there are other subscriptions for the match")
-		return nil
-	}
-
-	errDelete := s.matchRepository.Delete(ctx, match.ID)
-	if errDelete != nil {
-		s.logger.Error().Err(errDelete).Uint("match_id", match.ID).Msg("failed to delete match")
-		return nil
-	}
-
+	// must resolve these before matchRepository.Delete, which cascades them away
 	checkResultTasks, err := s.checkResultTaskRepository.ListByMatchID(ctx, match.ID)
 	if err != nil {
-		s.logger.Error().Err(err).Uint("match_id", match.ID).Msg("failed to list check result tasks")
-		return nil
+		return fmt.Errorf("failed to list check result tasks: %w", err)
 	}
 
 	if len(checkResultTasks) == 0 {
-		s.logger.Error().Uint("match_id", match.ID).Msg("match relation check result task does not exist")
-		return nil
+		return fmt.Errorf("match relation check result task does not exist: match id %d", match.ID)
 	}
 
 	for _, task := range checkResultTasks {
 		if err := s.taskClient.DeleteResultCheckTask(ctx, task.Name); err != nil {
-			s.logger.Error().Err(err).Uint("match_id", match.ID).Str("task_name", task.Name).Msg("failed to delete result-check task")
+			return fmt.Errorf("failed to delete result-check task %s: %w", task.Name, err)
 		}
+	}
+
+	// triggers a cascading delete of this match's subscriptions, provider_matches, and check_result_tasks
+	if err := s.matchRepository.Delete(ctx, match.ID); err != nil {
+		return fmt.Errorf("failed to delete match: %w", err)
 	}
 
 	s.logger.Debug().Uint("match_id", match.ID).Msg("match & result check task(s) deleted")
@@ -157,4 +152,14 @@ func (s *SubscriptionService) isMatchResultScheduled(match models.Match) bool {
 
 func (s *SubscriptionService) isSubscriberNotified(subscription models.Subscription) bool {
 	return subscription.Status == models.SuccessfulSub
+}
+
+func hasOtherSubscriptions(subscriptions []models.Subscription, excludeID uint) bool {
+	for _, subscription := range subscriptions {
+		if subscription.ID != excludeID {
+			return true
+		}
+	}
+
+	return false
 }

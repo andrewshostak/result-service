@@ -5,6 +5,7 @@ package functionaltests
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"time"
@@ -401,13 +402,22 @@ func (s *FunctionalTestSuite) TestDeleteSubscription_CheckResultTaskRelationDoes
 		_ = Body.Close()
 	}(resp.Body)
 
-	s.Require().Equal(http.StatusNoContent, resp.StatusCode)
+	s.Require().Equal(http.StatusInternalServerError, resp.StatusCode)
+
+	body, err := io.ReadAll(resp.Body)
+	s.Require().NoError(err)
+
+	var response handler.ErrorResponse
+	err = json.Unmarshal(body, &response)
+	s.Require().NoError(err)
+	s.Equal(fmt.Sprintf("match relation check result task does not exist: match id %d", createdMatch.ID), response.Error)
+	s.Equal(string(models.CodeInternalServerError), response.Code)
 
 	subs := testutils.ListSubscriptionsByMatch(s.T(), s.db, createdMatch.ID)
-	s.Equal(0, len(subs))
+	s.Equal(1, len(subs))
 
 	matches := testutils.ListMatches(s.T(), s.db)
-	s.Equal(0, len(matches))
+	s.Equal(1, len(matches))
 }
 
 func (s *FunctionalTestSuite) TestDeleteSubscription_AliasNotFound() {

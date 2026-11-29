@@ -4,12 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"strings"
 	"time"
 
 	taskspb "cloud.google.com/go/cloudtasks/apiv2/cloudtaskspb"
 	"github.com/andrewshostak/result-service/config"
 	"github.com/andrewshostak/result-service/internal/app/models"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -17,10 +18,6 @@ import (
 const (
 	providerResultCheckPath = "/v1/triggers/provider_result_check"
 	notifySubscriberPath    = "/v1/triggers/subscriber_notification"
-)
-
-const (
-	errAlreadyExists = "AlreadyExists"
 )
 
 type TaskClient struct {
@@ -93,6 +90,10 @@ func (c *TaskClient) DeleteResultCheckTask(ctx context.Context, taskName string)
 	err := c.client.DeleteTask(ctx, req)
 
 	if err != nil {
+		if c.isTaskNotFoundError(err) {
+			return nil
+		}
+
 		return fmt.Errorf("failed to delete result-check task: %w", err)
 	}
 
@@ -146,5 +147,9 @@ func (c *TaskClient) ScheduleSubscriberNotification(ctx context.Context, subscri
 }
 
 func (c *TaskClient) isTaskAlreadyExistsError(err error) bool {
-	return strings.Contains(err.Error(), errAlreadyExists)
+	return status.Code(err) == codes.AlreadyExists
+}
+
+func (c *TaskClient) isTaskNotFoundError(err error) bool {
+	return status.Code(err) == codes.NotFound
 }

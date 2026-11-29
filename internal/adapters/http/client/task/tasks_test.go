@@ -16,6 +16,8 @@ import (
 	"github.com/brianvoe/gofakeit/v6"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -111,7 +113,7 @@ func TestTaskClient_EnsureProviderResultCheckScheduled(t *testing.T) {
 				t.Helper()
 				m := mocks.NewCloudTasksClient(t)
 				m.On("CreateTask", ctx, expectedReq).
-					Return(nil, errors.New("AlreadyExists")).
+					Return(nil, status.Error(codes.AlreadyExists, "task already exists")).
 					Once()
 				m.On("GetTask", ctx, &taskspb.GetTaskRequest{Name: taskName}).
 					Return(&taskspb.Task{
@@ -132,7 +134,7 @@ func TestTaskClient_EnsureProviderResultCheckScheduled(t *testing.T) {
 				t.Helper()
 				m := mocks.NewCloudTasksClient(t)
 				m.On("CreateTask", ctx, expectedReq).
-					Return(nil, errors.New("AlreadyExists")).
+					Return(nil, status.Error(codes.AlreadyExists, "task already exists")).
 					Once()
 				m.On("GetTask", ctx, &taskspb.GetTaskRequest{Name: taskName}).
 					Return(nil, errors.New("some error")).
@@ -192,6 +194,17 @@ func TestTaskClient_DeleteResultCheckTask(t *testing.T) {
 				return m
 			},
 			expectedErr: fmt.Errorf("failed to delete result-check task: %w", errors.New("some error")),
+		},
+		{
+			name: "success - it returns no error when the task does not exist",
+			cloudTasksClient: func(t *testing.T) *mocks.CloudTasksClient {
+				t.Helper()
+				m := mocks.NewCloudTasksClient(t)
+				m.On("DeleteTask", ctx, &taskspb.DeleteTaskRequest{Name: taskName}).
+					Return(status.Error(codes.NotFound, "task not found")).
+					Once()
+				return m
+			},
 		},
 	}
 
@@ -289,11 +302,11 @@ func TestTaskClient_ScheduleSubscriberNotification(t *testing.T) {
 				t.Helper()
 				m := mocks.NewCloudTasksClient(t)
 				m.On("CreateTask", ctx, expectedReq).
-					Return(nil, errors.New("AlreadyExists")).
+					Return(nil, status.Error(codes.AlreadyExists, "task already exists")).
 					Once()
 				return m
 			},
-			expectedErr: models.NewResourceAlreadyExistsError(fmt.Errorf("subscriber-notification task already exists: %w", errors.New("AlreadyExists"))),
+			expectedErr: models.NewResourceAlreadyExistsError(fmt.Errorf("subscriber-notification task already exists: %w", status.Error(codes.AlreadyExists, "task already exists"))),
 		},
 	}
 
