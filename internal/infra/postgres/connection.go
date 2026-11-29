@@ -45,6 +45,13 @@ func EstablishDatabaseConnection(cfg config.PG) *gorm.DB {
 		panic(err)
 	}
 
+	sqlDB, err := db.DB()
+	if err != nil {
+		panic(err)
+	}
+
+	sqlDB.SetMaxOpenConns(cfg.MaxOpenConns)
+
 	return db
 }
 

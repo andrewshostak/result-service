@@ -2,10 +2,9 @@
 - [X] implement graceful shutdown
 - [X] add custom recover middleware
 - [X] add error middleware (+remove logs from app layers)
-- [ ] implement a custom timeout middleware
-- [ ] check the context cancellation proper usage (defer cancel must be present)
+- [X] implement a custom timeout middleware
 - [ ] encode secret keys, do not store them in plain text, consider to create a table for subscribers and store the secret there
-- [ ] configure connection pool
+- [X] configure connection pool
 - [ ] tests
   - [X] unit tests
     - [X] middlewares
