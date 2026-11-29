@@ -42,11 +42,12 @@ type ResultCheck struct {
 }
 
 type PG struct {
-	Host     string `env:"PG_HOST" envDefault:"localhost"`
-	User     string `env:"PG_USER" envDefault:"postgres"`
-	Password string `env:"PG_PASSWORD,required"`
-	Port     string `env:"PG_PORT" envDefault:"5432"`
-	Database string `env:"PG_DATABASE" envDefault:"postgres"`
+	Host         string `env:"PG_HOST" envDefault:"localhost"`
+	User         string `env:"PG_USER" envDefault:"postgres"`
+	Password     string `env:"PG_PASSWORD,required"`
+	Port         string `env:"PG_PORT" envDefault:"5432"`
+	Database     string `env:"PG_DATABASE" envDefault:"postgres"`
+	MaxOpenConns int    `env:"PG_MAX_OPEN_CONNS" envDefault:"10"` // caps how many connections we take from the shared Supabase pooler pool
 }
 
 type GoogleCloud struct {
