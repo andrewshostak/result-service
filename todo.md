@@ -31,3 +31,4 @@
 - [ ] matches postponed to tomorrow disappear from the search and become cancelled
 - [ ] when result status fails then subscription status should be set to cancelled as well (not remain 'pending')
 - [ ] race condition on concurrent subscription deletes for the same match - see docs/subscription-delete-race-condition.md
+- [ ] fotmob "delayed" status (not_started, provider_status 25) hits the default case in result_checker.go and cancels the match instead of retrying

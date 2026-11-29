@@ -87,6 +87,7 @@ func (s *ResultCheckerService) CheckProviderMatchResult(ctx context.Context, pro
 	case models.StatusMatchFinished:
 		return s.handleFinishedMatch(ctx, match.ID, providerAPIMatch.HomeScore, providerAPIMatch.AwayScore)
 	// if we receive here any other status - that is not expected, we should cancel the result check.
+	// TODO: fotmob can report not_started/provider_status 25 ("Delayed") mid-match - this cancels the match instead of retrying.
 	default:
 		return s.handleMatchWithUnexpectedStatus(ctx, match.ID, providerAPIMatch.Status, providerAPIMatch.ProviderStatus, providerAPIMatch.ProviderStatusDetails)
 	}
