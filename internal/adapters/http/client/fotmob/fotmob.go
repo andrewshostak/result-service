@@ -20,13 +20,14 @@ const (
 )
 
 type FotmobClient struct {
-	httpClient HTTPManager
-	logger     Logger
-	config     config.Fotmob
+	httpClient        HTTPManager
+	logger            Logger
+	config            config.Fotmob
+	signatureProvider SignatureProvider
 }
 
-func NewFotmobClient(httpClient HTTPManager, logger Logger, config config.Fotmob) *FotmobClient {
-	return &FotmobClient{httpClient: httpClient, logger: logger, config: config}
+func NewFotmobClient(httpClient HTTPManager, logger Logger, config config.Fotmob, signatureProvider SignatureProvider) *FotmobClient {
+	return &FotmobClient{httpClient: httpClient, logger: logger, config: config, signatureProvider: signatureProvider}
 }
 
 func (c *FotmobClient) Name() string {
@@ -71,7 +72,7 @@ func (c *FotmobClient) fetchMatchesByDate(ctx context.Context, date time.Time) (
 
 	req.Header.Set("User-Agent", "golang-app")
 
-	res, err := c.httpClient.Do(req)
+	res, err := c.doMatchesRequestWithSignatureRetry(ctx, req)
 	if err != nil {
 		return nil, fmt.Errorf("failed to send request to get matches by date: %w", err)
 	}
@@ -93,4 +94,34 @@ func (c *FotmobClient) fetchMatchesByDate(ctx context.Context, date time.Time) (
 	}
 
 	return nil, errors.New(fmt.Sprintf("failed to get matches by date, status code %d", res.StatusCode))
+}
+
+// doMatchesRequestWithSignatureRetry does at most two attempts: a 401 usually means fotmob rotated its build, so it invalidates the cached signature ingredients and resends the request once.
+func (c *FotmobClient) doMatchesRequestWithSignatureRetry(ctx context.Context, req *http.Request) (*http.Response, error) {
+	res, err := c.doMatchesRequest(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+
+	if res.StatusCode == http.StatusUnauthorized {
+		if err := res.Body.Close(); err != nil {
+			c.logger.Error().Err(err).Msg("couldn't close response body")
+		}
+		c.signatureProvider.Invalidate()
+
+		return c.doMatchesRequest(ctx, req)
+	}
+
+	return res, nil
+}
+
+// doMatchesRequest sets a fresh signature header (cached ingredients, recomputed signature) and sends the request. The request has a nil body (GET), so it's safe to resend as-is.
+func (c *FotmobClient) doMatchesRequest(ctx context.Context, req *http.Request) (*http.Response, error) {
+	header, err := c.signatureProvider.Header(ctx, req.URL.RequestURI())
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set(signatureHeaderName, header)
+
+	return c.httpClient.Do(req)
 }
