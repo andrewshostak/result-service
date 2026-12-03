@@ -239,15 +239,12 @@ participant ResultService as result-service
 participant CloudTasks as cloud-tasks
 API->>ResultService: Sends a request to remove subscription
 Activate ResultService
-ResultService->>ResultService: Deletes subscription from DB
-alt other subscriptions for this match exist
-ResultService-->>API: Returns success
-end
+ResultService->>ResultService: Checks that this is the last subscription for the match
 ResultService->>CloudTasks: Sends a request to remove scheduled task
 Activate CloudTasks
 CloudTasks-->>ResultService: Returns success
 Deactivate CloudTasks
-ResultService->>ResultService: Removes match and fixture from DB
+ResultService->>ResultService: Removes match from DB (cascades the subscription, provider match and check-result task)
 ResultService-->>API: Returns success
 Deactivate ResultService
 ```

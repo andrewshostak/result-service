@@ -26,6 +26,12 @@
 - [ ] add healthcheck to docker compose (DB)
 - [ ] investigate possible replacement zerolog with slog (if not - make gin and zerolog friends)
 - [ ] migrate from gorm to sqlc
+- [ ] configure endpoint naming according to 
+- [ ] REST review follow-ups
+  - [ ] move `secret_key` out of the `DELETE /v1/subscriptions` query string into a request header (currently logged in plaintext via query params)
+  - [ ] return `201 Created` from `POST /v1/matches` when a new match is actually created, keep `200 OK` when an existing scheduled match is reused (requires the service layer to signal "created" vs "already existed" to the handler)
+  - [ ] make "not found" handling consistent in `SubscriptionService.Delete`: alias-not-found currently propagates `ResourceNotFoundError` -> 400, while match-not-found and subscription-not-found are swallowed to `nil` -> 204; unify all three as 404 (related to the `POST /v1/matches` 200/201 item above: "match not found" there isn't an error, it's the trigger to create one, but it still hides behind a single 200, same root symptom of one status code covering different outcomes)
+  - [ ] rename `/v1/triggers/provider_result_check` -> `/v1/triggers/provider-result-checks` and `/v1/triggers/subscriber_notification` -> `/v1/triggers/subscriber-notifications` (plural + kebab-case, consistent with `matches`/`subscriptions`/`aliases`; update path constants in `internal/adapters/http/client/task/task.go` and routes in `server.go`)
 
 ## Known issues
 - [ ] matches postponed to tomorrow disappear from the search and become cancelled
