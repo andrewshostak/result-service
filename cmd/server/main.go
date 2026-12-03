@@ -63,7 +63,8 @@ func startServer(_ *cobra.Command, _ []string) {
 		googleTokenValidator = googleauth.NewNoopValidator()
 	}
 
-	fotmobClient := fotmob.NewFotmobClient(&httpClient, logger, cfg.Fotmob)
+	signatureProvider := fotmob.NewSignatureProvider(&httpClient, logger, cfg.Fotmob)
+	fotmobClient := fotmob.NewFotmobClient(&httpClient, logger, cfg.Fotmob, signatureProvider)
 	notifierClient := notifier.NewNotifierClient(&httpClient, logger)
 	taskClient := task.NewClient(cfg.GoogleCloud, cloudTasksClient)
 

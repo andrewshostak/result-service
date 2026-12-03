@@ -60,7 +60,8 @@ func run(cmd *cobra.Command, _ []string) {
 	aliasRepository := repository.NewAliasRepository(db)
 	providerTeamRepository := repository.NewProviderTeamRepository(db)
 
-	fotmobClient := fotmob.NewFotmobClient(&httpClient, logger, cfg.Fotmob)
+	signatureProvider := fotmob.NewSignatureProvider(&httpClient, logger, cfg.Fotmob)
+	fotmobClient := fotmob.NewFotmobClient(&httpClient, logger, cfg.Fotmob, signatureProvider)
 
 	backfillAliasesService := alias.NewBackfillAliasesService(aliasRepository, providerTeamRepository, fotmobClient, logger)
 
