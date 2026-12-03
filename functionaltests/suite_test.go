@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andrewshostak/result-service/testutils"
+	"github.com/brianvoe/gofakeit/v6"
 	"github.com/gin-gonic/gin"
 	"github.com/golang-migrate/migrate/v4"
 	migratepg "github.com/golang-migrate/migrate/v4/database/postgres"
@@ -262,6 +264,19 @@ func (s *FunctionalTestSuite) cleanDatabase() {
 		_, err := s.db.Exec(fmt.Sprintf("TRUNCATE TABLE %s RESTART IDENTITY CASCADE", table))
 		s.Require().NoError(err, "Failed to truncate table: "+table)
 	}
+}
+
+// mockFotmobSignatureIngredients is called in every test that triggers a real fotmob call since resetSmocker wipes mocks each time, but the app container is shared across the whole suite, so in practice only the first such test actually hits these mocks.
+func (s *FunctionalTestSuite) mockFotmobSignatureIngredients() {
+	const scriptPath = "/_next/static/chunks/pages/_app-test.js"
+
+	testutils.MockHTTPRequest(s.T(), s.smockerAdminURL, "/",
+		testutils.WithResponseBody(`<script src="`+s.smockerBaseURL+scriptPath+`" defer="" crossorigin="anonymous"></script>`),
+	)
+
+	testutils.MockHTTPRequest(s.T(), s.smockerAdminURL, scriptPath,
+		testutils.WithResponseBody(testutils.FakeAppScript(gofakeit.Regex("[0-9]{13}"), "production:"+gofakeit.Regex("[0-9a-f]{40}"), gofakeit.Regex("[0-9a-f]{64}"))),
+	)
 }
 
 func (s *FunctionalTestSuite) resetSmocker() {
