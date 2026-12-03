@@ -46,6 +46,13 @@ func FakeClientMatch(options ...Option[fotmob.Match]) fotmob.Match {
 	return match
 }
 
+// FakeAppScript mirrors the exact structure of fotmob's real obfuscated app bundle, verified against two real captured bundles, parameterized with test ingredient values.
+func FakeAppScript(buildTime, foo, suffix string) string {
+	return "some unrelated minified js noise " +
+		"r.headers[\"x-mas\"]=((e,t=new Date(Date.now()+f))=>{let r,n={url:e,code:t.getTime(),foo:\"" + foo + "\",buildTime:\"" + buildTime + "\"},o=u(`${JSON.stringify(n)}" + suffix + "`);return r=JSON.stringify({body:n,signature:o}),btoa(...)})(t)" +
+		" more unrelated minified js noise"
+}
+
 func FakeClientTeam(options ...Option[fotmob.Team]) fotmob.Team {
 	team := fotmob.Team{
 		ID:       int(gofakeit.Int32()),

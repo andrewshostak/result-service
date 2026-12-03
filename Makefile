@@ -15,6 +15,7 @@ update-mocks:
 	mockery --name=TaskClient --dir internal/app/match --output internal/app/match/mocks --case snake
 	mockery --name=Logger --dir internal/app/match --output internal/app/match/mocks --case snake
 	mockery --name=HTTPManager --dir internal/adapters/http/client/fotmob --output internal/adapters/http/client/fotmob/mocks --case snake
+	mockery --name=SignatureProvider --dir internal/adapters/http/client/fotmob --output internal/adapters/http/client/fotmob/mocks --case snake
 	# subscription
 	mockery --name=AliasRepository --dir internal/app/subscription --output internal/app/subscription/mocks --case snake
 	mockery --name=NotifierClient --dir internal/app/subscription --output internal/app/subscription/mocks --case snake

@@ -142,6 +142,7 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_ProviderAPIReturnsE
 	}))
 
 	queryParams := map[string][]string{"date": {match.StartsAt.Format(fotmob.DateFormat)}, "timezone": {"UTC"}}
+	s.mockFotmobSignatureIngredients()
 	testutils.MockHTTPRequest(s.T(), s.smockerAdminURL, "/api/data/matches",
 		testutils.WithStatusCode(http.StatusInternalServerError),
 		testutils.WithQueryParams(queryParams),
@@ -208,6 +209,7 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_ProviderAPIReturnsI
 	}))
 
 	queryParams := map[string][]string{"date": {match.StartsAt.Format(fotmob.DateFormat)}, "timezone": {"UTC"}}
+	s.mockFotmobSignatureIngredients()
 	testutils.MockHTTPRequest(s.T(), s.smockerAdminURL, "/api/data/matches",
 		testutils.WithRequestHeaders(http.Header{"User-Agent": {"golang-app"}}),
 		testutils.WithQueryParams(queryParams),
@@ -273,6 +275,7 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_MatchNotFoundInProv
 	}))
 
 	queryParams := map[string][]string{"date": {match.StartsAt.Format(fotmob.DateFormat)}, "timezone": {"UTC"}}
+	s.mockFotmobSignatureIngredients()
 	testutils.MockHTTPRequest(s.T(), s.smockerAdminURL, "/api/data/matches",
 		testutils.WithRequestHeaders(http.Header{"User-Agent": {"golang-app"}}),
 		testutils.WithQueryParams(queryParams),
@@ -357,6 +360,7 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_MatchFoundWithUnexp
 	s.Require().NoError(err)
 
 	queryParams := map[string][]string{"date": {match.StartsAt.Format(fotmob.DateFormat)}, "timezone": {"UTC"}}
+	s.mockFotmobSignatureIngredients()
 	testutils.MockHTTPRequest(s.T(), s.smockerAdminURL, "/api/data/matches",
 		testutils.WithRequestHeaders(http.Header{"User-Agent": {"golang-app"}}),
 		testutils.WithQueryParams(queryParams),
@@ -454,6 +458,7 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_MatchNotFinished() 
 	s.Require().NoError(err)
 
 	queryParams := map[string][]string{"date": {match.StartsAt.Format(fotmob.DateFormat)}, "timezone": {"UTC"}}
+	s.mockFotmobSignatureIngredients()
 	testutils.MockHTTPRequest(s.T(), s.smockerAdminURL, "/api/data/matches",
 		testutils.WithRequestHeaders(http.Header{"User-Agent": {"golang-app"}}),
 		testutils.WithQueryParams(queryParams),
@@ -560,6 +565,7 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_MatchNotFinishedAnd
 	s.Require().NoError(err)
 
 	queryParams := map[string][]string{"date": {match.StartsAt.Format(fotmob.DateFormat)}, "timezone": {"UTC"}}
+	s.mockFotmobSignatureIngredients()
 	testutils.MockHTTPRequest(s.T(), s.smockerAdminURL, "/api/data/matches",
 		testutils.WithRequestHeaders(http.Header{"User-Agent": {"golang-app"}}),
 		testutils.WithQueryParams(queryParams),
@@ -666,6 +672,7 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_MatchFinished() {
 	s.Require().NoError(err)
 
 	queryParams := map[string][]string{"date": {match.StartsAt.Format(fotmob.DateFormat)}, "timezone": {"UTC"}}
+	s.mockFotmobSignatureIngredients()
 	testutils.MockHTTPRequest(s.T(), s.smockerAdminURL, "/api/data/matches",
 		testutils.WithRequestHeaders(http.Header{"User-Agent": {"golang-app"}}),
 		testutils.WithQueryParams(queryParams),
