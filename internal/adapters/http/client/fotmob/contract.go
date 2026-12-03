@@ -9,6 +9,7 @@ import (
 
 type Logger interface {
 	Error() *zerolog.Event
+	Info() *zerolog.Event
 }
 
 type HTTPManager interface {

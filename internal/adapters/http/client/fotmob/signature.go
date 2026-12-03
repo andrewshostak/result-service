@@ -106,6 +106,8 @@ func (p *signatureProvider) loadIngredients(ctx context.Context) (*signatureIngr
 }
 
 func (p *signatureProvider) fetchIngredients(ctx context.Context) (*signatureIngredients, error) {
+	start := time.Now()
+
 	html, err := p.get(ctx, p.config.APIBaseURL)
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch fotmob homepage: %w", err)
@@ -121,7 +123,15 @@ func (p *signatureProvider) fetchIngredients(ctx context.Context) (*signatureIng
 		return nil, fmt.Errorf("failed to fetch fotmob app script: %w", err)
 	}
 
-	return extractIngredients(js)
+	ingredients, err := extractIngredients(js)
+	if err != nil {
+		return nil, err
+	}
+
+	// TODO: temporary diagnostic log, remove once we know how long the homepage+script fetch typically takes.
+	p.logger.Info().Dur("duration", time.Since(start)).Msg("fetched signature ingredients")
+
+	return ingredients, nil
 }
 
 func (p *signatureProvider) get(ctx context.Context, url string) ([]byte, error) {
