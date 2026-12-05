@@ -76,6 +76,10 @@ func registerRoutes(r *gin.Engine, cfg config.Server, googleTokenValidator middl
 	apiKey.DELETE("/subscriptions", handlers.SubscriptionHandler.Delete)
 	apiKey.GET("/aliases", handlers.AliasHandler.Search)
 
+	// old paths are kept so in-flight Cloud Tasks scheduled before the rename keep resolving; new tasks are created with the paths below
+	// TODO: remove these two old routes after 2026-12-10, once no scheduled Cloud Tasks still reference them
 	googleAuth.POST("/triggers/provider_result_check", handlers.TriggerHandler.CheckProviderMatchResult)
 	googleAuth.POST("/triggers/subscriber_notification", handlers.TriggerHandler.NotifySubscriber)
+	googleAuth.POST("/triggers/provider-result-checks", handlers.TriggerHandler.CheckProviderMatchResult)
+	googleAuth.POST("/triggers/subscriber-notifications", handlers.TriggerHandler.NotifySubscriber)
 }

@@ -24,7 +24,7 @@ func (s *FunctionalTestSuite) TestTriggerSubscriberNotification_InvalidPayload()
 	requestBody, err := json.Marshal(&requestPayload)
 	s.Require().NoError(err)
 
-	url := s.apiBaseURL + "/v1/triggers/subscriber_notification"
+	url := s.apiBaseURL + "/v1/triggers/subscriber-notifications"
 	req, err := http.NewRequest(http.MethodPost, url, bytes.NewBuffer(requestBody))
 	s.Require().NoError(err)
 	req.Header.Add("Authorization", "Bearer anything")
@@ -55,7 +55,7 @@ func (s *FunctionalTestSuite) TestTriggerSubscriberNotification_SubscriptionNotF
 	requestBody, err := json.Marshal(&requestPayload)
 	s.Require().NoError(err)
 
-	url := s.apiBaseURL + "/v1/triggers/subscriber_notification"
+	url := s.apiBaseURL + "/v1/triggers/subscriber-notifications"
 	req, err := http.NewRequest(http.MethodPost, url, bytes.NewBuffer(requestBody))
 	s.Require().NoError(err)
 	req.Header.Add("Authorization", "Bearer anything")
@@ -102,7 +102,7 @@ func (s *FunctionalTestSuite) TestTriggerSubscriberNotification_SubscriptionAlre
 	requestBody, err := json.Marshal(&requestPayload)
 	s.Require().NoError(err)
 
-	url := s.apiBaseURL + "/v1/triggers/subscriber_notification"
+	url := s.apiBaseURL + "/v1/triggers/subscriber-notifications"
 	req, err := http.NewRequest(http.MethodPost, url, bytes.NewBuffer(requestBody))
 	s.Require().NoError(err)
 	req.Header.Add("Authorization", "Bearer anything")
@@ -150,7 +150,7 @@ func (s *FunctionalTestSuite) TestTriggerSubscriberNotification_MatchScoreNotSet
 	requestBody, err := json.Marshal(&requestPayload)
 	s.Require().NoError(err)
 
-	url := s.apiBaseURL + "/v1/triggers/subscriber_notification"
+	url := s.apiBaseURL + "/v1/triggers/subscriber-notifications"
 	req, err := http.NewRequest(http.MethodPost, url, bytes.NewBuffer(requestBody))
 	s.Require().NoError(err)
 	req.Header.Add("Authorization", "Bearer anything")
@@ -212,7 +212,7 @@ func (s *FunctionalTestSuite) TestTriggerSubscriberNotification_SubscriberReturn
 	requestBody, err := json.Marshal(&requestPayload)
 	s.Require().NoError(err)
 
-	url := s.apiBaseURL + "/v1/triggers/subscriber_notification"
+	url := s.apiBaseURL + "/v1/triggers/subscriber-notifications"
 	req, err := http.NewRequest(http.MethodPost, url, bytes.NewBuffer(requestBody))
 	s.Require().NoError(err)
 	req.Header.Add("Authorization", "Bearer anything")
@@ -284,7 +284,7 @@ func (s *FunctionalTestSuite) TestTriggerSubscriberNotification_SubscriberReturn
 	requestBody, err := json.Marshal(&requestPayload)
 	s.Require().NoError(err)
 
-	url := s.apiBaseURL + "/v1/triggers/subscriber_notification"
+	url := s.apiBaseURL + "/v1/triggers/subscriber-notifications"
 	req, err := http.NewRequest(http.MethodPost, url, bytes.NewBuffer(requestBody))
 	s.Require().NoError(err)
 	req.Header.Add("Authorization", "Bearer anything")

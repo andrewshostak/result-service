@@ -77,7 +77,7 @@ func (s *SubscriberNotifierService) NotifySubscriber(ctx context.Context, subscr
 		return fmt.Errorf("failed to update subscription %d status to %s: %w", sub.ID, string(models.SuccessfulSub), errUpdate)
 	}
 
-	s.logger.Debug().Uint("subscription_id", sub.ID).Msg("subscriber notified")
+	s.logger.Debug().Uint("subscription_id", sub.ID).Uint("match_id", sub.MatchID).Msg("subscriber notified")
 
 	return nil
 }

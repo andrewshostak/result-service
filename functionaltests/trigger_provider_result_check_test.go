@@ -24,7 +24,7 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_InvalidPayload() {
 	requestBody, err := json.Marshal(&requestPayload)
 	s.Require().NoError(err)
 
-	url := s.apiBaseURL + "/v1/triggers/provider_result_check"
+	url := s.apiBaseURL + "/v1/triggers/provider-result-checks"
 	req, err := http.NewRequest(http.MethodPost, url, bytes.NewBuffer(requestBody))
 	s.Require().NoError(err)
 	req.Header.Add("Authorization", "Bearer anything")
@@ -67,7 +67,7 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_ProviderMatchNotFou
 	requestBody, err := json.Marshal(&requestPayload)
 	s.Require().NoError(err)
 
-	url := s.apiBaseURL + "/v1/triggers/provider_result_check"
+	url := s.apiBaseURL + "/v1/triggers/provider-result-checks"
 	req, err := http.NewRequest(http.MethodPost, url, bytes.NewBuffer(requestBody))
 	s.Require().NoError(err)
 	req.Header.Add("Authorization", "Bearer anything")
@@ -110,7 +110,7 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_MatchNotScheduled()
 	requestBody, err := json.Marshal(&requestPayload)
 	s.Require().NoError(err)
 
-	url := s.apiBaseURL + "/v1/triggers/provider_result_check"
+	url := s.apiBaseURL + "/v1/triggers/provider-result-checks"
 	req, err := http.NewRequest(http.MethodPost, url, bytes.NewBuffer(requestBody))
 	s.Require().NoError(err)
 	req.Header.Add("Authorization", "Bearer anything")
@@ -155,7 +155,7 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_ProviderAPIReturnsE
 	requestBody, err := json.Marshal(&requestPayload)
 	s.Require().NoError(err)
 
-	url := s.apiBaseURL + "/v1/triggers/provider_result_check"
+	url := s.apiBaseURL + "/v1/triggers/provider-result-checks"
 	req, err := http.NewRequest(http.MethodPost, url, bytes.NewBuffer(requestBody))
 	s.Require().NoError(err)
 	req.Header.Add("Authorization", "Bearer anything")
@@ -221,7 +221,7 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_ProviderAPIReturnsI
 	requestBody, err := json.Marshal(&requestPayload)
 	s.Require().NoError(err)
 
-	url := s.apiBaseURL + "/v1/triggers/provider_result_check"
+	url := s.apiBaseURL + "/v1/triggers/provider-result-checks"
 	req, err := http.NewRequest(http.MethodPost, url, bytes.NewBuffer(requestBody))
 	s.Require().NoError(err)
 	req.Header.Add("Authorization", "Bearer anything")
@@ -287,7 +287,7 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_MatchNotFoundInProv
 	requestBody, err := json.Marshal(&requestPayload)
 	s.Require().NoError(err)
 
-	url := s.apiBaseURL + "/v1/triggers/provider_result_check"
+	url := s.apiBaseURL + "/v1/triggers/provider-result-checks"
 	req, err := http.NewRequest(http.MethodPost, url, bytes.NewBuffer(requestBody))
 	s.Require().NoError(err)
 	req.Header.Add("Authorization", "Bearer anything")
@@ -372,7 +372,7 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_MatchFoundWithUnexp
 	requestBody, err := json.Marshal(&requestPayload)
 	s.Require().NoError(err)
 
-	url := s.apiBaseURL + "/v1/triggers/provider_result_check"
+	url := s.apiBaseURL + "/v1/triggers/provider-result-checks"
 	req, err := http.NewRequest(http.MethodPost, url, bytes.NewBuffer(requestBody))
 	s.Require().NoError(err)
 	req.Header.Add("Authorization", "Bearer anything")
@@ -470,7 +470,7 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_MatchNotFinished() 
 	requestBody, err := json.Marshal(&requestPayload)
 	s.Require().NoError(err)
 
-	url := s.apiBaseURL + "/v1/triggers/provider_result_check"
+	url := s.apiBaseURL + "/v1/triggers/provider-result-checks"
 	req, err := http.NewRequest(http.MethodPost, url, bytes.NewBuffer(requestBody))
 	s.Require().NoError(err)
 	req.Header.Add("Authorization", "Bearer anything")
@@ -577,7 +577,7 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_MatchNotFinishedAnd
 	requestBody, err := json.Marshal(&requestPayload)
 	s.Require().NoError(err)
 
-	url := s.apiBaseURL + "/v1/triggers/provider_result_check"
+	url := s.apiBaseURL + "/v1/triggers/provider-result-checks"
 	req, err := http.NewRequest(http.MethodPost, url, bytes.NewBuffer(requestBody))
 	s.Require().NoError(err)
 	req.Header.Add("Authorization", "Bearer anything")
@@ -684,7 +684,7 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_MatchFinished() {
 	requestBody, err := json.Marshal(&requestPayload)
 	s.Require().NoError(err)
 
-	url := s.apiBaseURL + "/v1/triggers/provider_result_check"
+	url := s.apiBaseURL + "/v1/triggers/provider-result-checks"
 	req, err := http.NewRequest(http.MethodPost, url, bytes.NewBuffer(requestBody))
 	s.Require().NoError(err)
 	req.Header.Add("Authorization", "Bearer anything")

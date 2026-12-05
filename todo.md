@@ -1,40 +1,37 @@
-## List of improvements
-- [X] implement graceful shutdown
-- [X] add custom recover middleware
-- [X] add error middleware (+remove logs from app layers)
-- [X] implement a custom timeout middleware
+## Improvements
 - [ ] encode secret keys, do not store them in plain text, consider to create a table for subscribers and store the secret there
-- [X] configure connection pool
+- [ ] find a proper way of handling secrets (remove secrets from `service.yaml`)
+- [ ] REST review follow-ups
+  - [ ] move `secret_key` out of the `DELETE /v1/subscriptions` query string into a request header (currently logged in plaintext via query params)
+  - [ ] make "not found" handling consistent in `SubscriptionService.Delete`: alias-not-found currently propagates `ResourceNotFoundError` -> 400, while match-not-found and subscription-not-found are swallowed to `nil` -> 204; unify all three as 404 (related to the `POST /v1/matches` 200/201 item above: "match not found" there isn't an error, it's the trigger to create one, but it still hides behind a single 200, same root symptom of one status code covering different outcomes)
+  - [ ] return `201 Created` from `POST /v1/matches` when a new match is actually created, keep `200 OK` when an existing scheduled match is reused (requires the service layer to signal "created" vs "already existed" to the handler)
+  - [X] rename `/v1/triggers/provider_result_check` -> `/v1/triggers/provider-result-checks` and `/v1/triggers/subscriber_notification` -> `/v1/triggers/subscriber-notifications` (plural + kebab-case, consistent with `matches`/`subscriptions`/`aliases`; update path constants in `internal/adapters/http/client/task/task.go` and routes in `server.go`)
+- [ ] improve result check scheduling
+  - [ ] handle half-time status during the result check specially - next check more than +5 minutes
+  - [ ] schedule next check depending on match time (not +5 minutes since last check)
+- [ ] configure CI/CD in github
+  - [ ] linter
+  - [ ] deploy
 - [ ] tests
   - [X] unit tests
     - [X] middlewares
   - [ ] functional tests
-    - [ ] improvements
-      - [ ] access parsed config values in tests: queue names, first attempt delay, interval
-      - [ ] verify gcloud was reached
-      - [ ] add cases for error response from gcloud tasks
-      - [ ] Add match_id to subscription notified log
     - [ ] auth middleware
     - [ ] google middleware
-- [ ] configure CI/CD in github
-  - [ ] linter
-  - [ ] deploy
-- [ ] find a proper way of handling secrets (remove secrets from `service.yaml`)
-- [ ] improve result check scheduling
-  - [ ] handle half-time status during the result check specially - next check more than +5 minutes
-  - [ ] schedule next check depending on match time (not +5 minutes since last check)
-- [ ] add healthcheck to docker compose (DB)
-- [ ] investigate possible replacement zerolog with slog (if not - make gin and zerolog friends)
-- [ ] migrate from gorm to sqlc
-- [ ] configure endpoint naming according to 
-- [ ] REST review follow-ups
-  - [ ] move `secret_key` out of the `DELETE /v1/subscriptions` query string into a request header (currently logged in plaintext via query params)
-  - [ ] return `201 Created` from `POST /v1/matches` when a new match is actually created, keep `200 OK` when an existing scheduled match is reused (requires the service layer to signal "created" vs "already existed" to the handler)
-  - [ ] make "not found" handling consistent in `SubscriptionService.Delete`: alias-not-found currently propagates `ResourceNotFoundError` -> 400, while match-not-found and subscription-not-found are swallowed to `nil` -> 204; unify all three as 404 (related to the `POST /v1/matches` 200/201 item above: "match not found" there isn't an error, it's the trigger to create one, but it still hides behind a single 200, same root symptom of one status code covering different outcomes)
-  - [ ] rename `/v1/triggers/provider_result_check` -> `/v1/triggers/provider-result-checks` and `/v1/triggers/subscriber_notification` -> `/v1/triggers/subscriber-notifications` (plural + kebab-case, consistent with `matches`/`subscriptions`/`aliases`; update path constants in `internal/adapters/http/client/task/task.go` and routes in `server.go`)
+    - [ ] improvements
+      - [ ] verify gcloud was reached
+      - [ ] add cases for error response from gcloud tasks
+      - [ ] access parsed config values in tests: queue names, first attempt delay, interval
+- [X] add healthcheck to docker compose (DB)
+- [X] implement graceful shutdown
+- [X] add custom recover middleware
+- [X] add error middleware (+remove logs from app layers)
+- [X] implement a custom timeout middleware
+- [X] configure connection pool
 
-## Known issues
-- [ ] matches postponed to tomorrow disappear from the search and become cancelled
-- [ ] when result status fails then subscription status should be set to cancelled as well (not remain 'pending')
+## Issues
 - [ ] race condition on concurrent subscription deletes for the same match - see docs/subscription-delete-race-condition.md
+- [ ] matches postponed to tomorrow disappear from the search and become cancelled
 - [ ] fotmob "delayed" status (not_started, provider_status 25) hits the default case in result_checker.go and cancels the match instead of retrying
+- [ ] when result status fails then subscription status should be set to cancelled as well (not remain 'pending')
+- [ ] paused matches get retries every 5 minutes
