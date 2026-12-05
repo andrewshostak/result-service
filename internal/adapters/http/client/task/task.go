@@ -16,8 +16,8 @@ import (
 )
 
 const (
-	providerResultCheckPath = "/v1/triggers/provider_result_check"
-	notifySubscriberPath    = "/v1/triggers/subscriber_notification"
+	providerResultCheckPath = "/v1/triggers/provider-result-checks"
+	notifySubscriberPath    = "/v1/triggers/subscriber-notifications"
 )
 
 type TaskClient struct {

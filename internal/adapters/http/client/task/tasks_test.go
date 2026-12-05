@@ -43,7 +43,7 @@ func TestTaskClient_EnsureProviderResultCheckScheduled(t *testing.T) {
 
 	queuePath := fmt.Sprintf("projects/%s/locations/%s/queues/%s", cfg.ProjectID, cfg.Region, cfg.CheckResultQueueName)
 	taskName := fmt.Sprintf("%s/tasks/provider-match-%d-attempt-%d", queuePath, providerMatchID, attempt)
-	targetURL := fmt.Sprintf("%s/v1/triggers/provider_result_check", cfg.TargetURL)
+	targetURL := fmt.Sprintf("%s/v1/triggers/provider-result-checks", cfg.TargetURL)
 
 	payload, err := json.Marshal(map[string]uint{"provider_match_id": providerMatchID})
 	require.NoError(t, err)
@@ -241,7 +241,7 @@ func TestTaskClient_ScheduleSubscriberNotification(t *testing.T) {
 
 	queuePath := fmt.Sprintf("projects/%s/locations/%s/queues/%s", cfg.ProjectID, cfg.Region, cfg.NotifySubscriberQueueName)
 	taskName := fmt.Sprintf("%s/tasks/subscription-%d", queuePath, subscriptionID)
-	targetURL := fmt.Sprintf("%s/v1/triggers/subscriber_notification", cfg.TargetURL)
+	targetURL := fmt.Sprintf("%s/v1/triggers/subscriber-notifications", cfg.TargetURL)
 
 	payload, err := json.Marshal(map[string]uint{"subscription_id": subscriptionID})
 	require.NoError(t, err)
