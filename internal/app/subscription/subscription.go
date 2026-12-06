@@ -82,12 +82,12 @@ func (s *SubscriptionService) Delete(ctx context.Context, request models.DeleteS
 		AwayTeamID: aliasAway.TeamID,
 	})
 	if err != nil {
-		return fmt.Errorf("failed to find match: %w", err)
+		return fmt.Errorf("failed to find match with home_team_id %d, away_team_id %d, starts_at %s: %w", aliasHome.TeamID, aliasAway.TeamID, request.StartsAt, err)
 	}
 
 	subscription, err := s.subscriptionRepository.One(ctx, match.ID, request.SecretKey, request.BaseURL)
 	if err != nil {
-		return fmt.Errorf("failed to find subscription: %w", err)
+		return fmt.Errorf("failed to find subscription with match_id %d, base_url %s: %w", match.ID, request.BaseURL, err)
 	}
 
 	if s.isSubscriberNotified(*subscription) {

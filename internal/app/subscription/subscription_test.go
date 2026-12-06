@@ -248,7 +248,7 @@ func TestSubscriptionService_Delete(t *testing.T) {
 				m.On("One", ctx, models.Match{StartsAt: input.StartsAt.UTC(), HomeTeamID: aliasHome.TeamID, AwayTeamID: aliasAway.TeamID}).Return(nil, unexpectedErr).Once()
 				return m
 			},
-			expectedErr: fmt.Errorf("failed to find match: %w", unexpectedErr),
+			expectedErr: fmt.Errorf("failed to find match with home_team_id %d, away_team_id %d, starts_at %s: %w", aliasHome.TeamID, aliasAway.TeamID, input.StartsAt, unexpectedErr),
 		},
 		{
 			name:  "it returns an error when subscription search fails",
@@ -272,7 +272,7 @@ func TestSubscriptionService_Delete(t *testing.T) {
 				m.On("One", ctx, match.ID, input.SecretKey, input.BaseURL).Return(nil, unexpectedErr).Once()
 				return m
 			},
-			expectedErr: fmt.Errorf("failed to find subscription: %w", unexpectedErr),
+			expectedErr: fmt.Errorf("failed to find subscription with match_id %d, base_url %s: %w", match.ID, input.BaseURL, unexpectedErr),
 		},
 		{
 			name:  "it returns an error when subscription deletion is not allowed",
