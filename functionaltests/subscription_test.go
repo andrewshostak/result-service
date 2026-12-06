@@ -443,7 +443,7 @@ func (s *FunctionalTestSuite) TestDeleteSubscription_AliasNotFound() {
 		_ = Body.Close()
 	}(resp.Body)
 
-	s.Require().Equal(http.StatusBadRequest, resp.StatusCode)
+	s.Require().Equal(http.StatusNotFound, resp.StatusCode)
 
 	body, err := io.ReadAll(resp.Body)
 	s.Require().NoError(err)
@@ -480,7 +480,16 @@ func (s *FunctionalTestSuite) TestDeleteSubscription_MatchNotFound() {
 		_ = Body.Close()
 	}(resp.Body)
 
-	s.Require().Equal(http.StatusNoContent, resp.StatusCode)
+	s.Require().Equal(http.StatusNotFound, resp.StatusCode)
+
+	body, err := io.ReadAll(resp.Body)
+	s.Require().NoError(err)
+
+	var response handler.ErrorResponse
+	err = json.Unmarshal(body, &response)
+	s.Require().NoError(err)
+	s.Contains(response.Error, fmt.Sprintf("failed to find match with home_team_id %d, away_team_id %d, starts_at %s", teamSeeds[0].TeamID, teamSeeds[1].TeamID, startsAt.UTC()))
+	s.Equal(string(models.CodeResourceNotFound), response.Code)
 }
 
 func (s *FunctionalTestSuite) TestDeleteSubscription_SubscriptionNotFound() {
@@ -494,7 +503,9 @@ func (s *FunctionalTestSuite) TestDeleteSubscription_SubscriptionNotFound() {
 		AwayTeamID:   uint(teamSeeds[1].TeamID),
 		ResultStatus: string(models.NotScheduled),
 	}
-	_ = testutils.CreateMatch(s.T(), s.db, match)
+	createdMatch := testutils.CreateMatch(s.T(), s.db, match)
+
+	baseURL := gofakeit.URL()
 
 	url := s.apiBaseURL + "/v1/subscriptions"
 	req, err := http.NewRequest(http.MethodDelete, url, nil)
@@ -505,7 +516,7 @@ func (s *FunctionalTestSuite) TestDeleteSubscription_SubscriptionNotFound() {
 	q.Add("starts_at", startsAt.Format(time.RFC3339))
 	q.Add("alias_home", teamSeeds[0].Alias)
 	q.Add("alias_away", teamSeeds[1].Alias)
-	q.Add("base_url", gofakeit.URL())
+	q.Add("base_url", baseURL)
 	q.Add("secret_key", gofakeit.Password(true, true, true, false, false, 10))
 	req.URL.RawQuery = q.Encode()
 
@@ -516,7 +527,16 @@ func (s *FunctionalTestSuite) TestDeleteSubscription_SubscriptionNotFound() {
 		_ = Body.Close()
 	}(resp.Body)
 
-	s.Require().Equal(http.StatusNoContent, resp.StatusCode)
+	s.Require().Equal(http.StatusNotFound, resp.StatusCode)
+
+	body, err := io.ReadAll(resp.Body)
+	s.Require().NoError(err)
+
+	var response handler.ErrorResponse
+	err = json.Unmarshal(body, &response)
+	s.Require().NoError(err)
+	s.Contains(response.Error, fmt.Sprintf("failed to find subscription with match_id %d, base_url %s", createdMatch.ID, baseURL))
+	s.Equal(string(models.CodeResourceNotFound), response.Code)
 }
 
 func (s *FunctionalTestSuite) TestDeleteSubscription_SubscriberAlreadyNotified() {

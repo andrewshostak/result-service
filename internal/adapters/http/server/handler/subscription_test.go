@@ -180,7 +180,7 @@ func TestSubscriptionHandler_Delete(t *testing.T) {
 			},
 		},
 		{
-			name:    "it returns 400 when subscription service returns a resource not found error",
+			name:    "it returns 404 when subscription service returns a resource not found error",
 			request: httptest.NewRequest(http.MethodDelete, validRequestURL, nil),
 			subscriptionService: func(t *testing.T) *mocks.SubscriptionService {
 				t.Helper()
@@ -190,7 +190,7 @@ func TestSubscriptionHandler_Delete(t *testing.T) {
 					Once()
 				return m
 			},
-			expectedStatus: http.StatusBadRequest,
+			expectedStatus: http.StatusNotFound,
 			expectedResponseBody: handler.ErrorResponse{
 				Code:  string(models.CodeResourceNotFound),
 				Error: "subscription not found",
