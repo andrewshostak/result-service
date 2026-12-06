@@ -55,7 +55,7 @@ func (h *SubscriptionHandler) Delete(c *gin.Context) {
 
 	err := h.subscriptionService.Delete(c.Request.Context(), params.ToDomain())
 	if errors.As(err, &models.ResourceNotFoundError{}) {
-		RespondError(c, http.StatusBadRequest, models.CodeResourceNotFound, err)
+		RespondError(c, http.StatusNotFound, models.CodeResourceNotFound, err)
 
 		return
 	}
