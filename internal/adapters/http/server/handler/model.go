@@ -19,12 +19,15 @@ type CreateSubscriptionRequest struct {
 	SecretKey string `binding:"required" json:"secret_key"`
 }
 
-type DeleteSubscriptionRequest struct {
+type DeleteSubscriptionQueryRequest struct {
 	StartsAt  time.Time `form:"starts_at" binding:"required" time_format:"2006-01-02T15:04:05Z07:00"`
 	AliasHome string    `form:"alias_home" binding:"required"`
 	AliasAway string    `form:"alias_away" binding:"required"`
 	BaseURL   string    `form:"base_url" binding:"required"`
-	SecretKey string    `form:"secret_key" binding:"required"`
+}
+
+type DeleteSubscriptionHeaderRequest struct {
+	SecretKey string `header:"X-Secret-Key" binding:"required"`
 }
 
 type SearchAliasRequest struct {
@@ -67,13 +70,13 @@ func (csr *CreateSubscriptionRequest) ToDomain() models.CreateSubscriptionReques
 	}
 }
 
-func (dsr *DeleteSubscriptionRequest) ToDomain() models.DeleteSubscriptionRequest {
+func (dsr *DeleteSubscriptionQueryRequest) ToDomain(secretKey string) models.DeleteSubscriptionRequest {
 	return models.DeleteSubscriptionRequest{
 		StartsAt:  dsr.StartsAt.UTC(),
 		AliasHome: dsr.AliasHome,
 		AliasAway: dsr.AliasAway,
 		BaseURL:   dsr.BaseURL,
-		SecretKey: dsr.SecretKey,
+		SecretKey: secretKey,
 	}
 }
 
