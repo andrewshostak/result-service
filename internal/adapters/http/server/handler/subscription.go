@@ -47,13 +47,19 @@ func (h *SubscriptionHandler) Create(c *gin.Context) {
 }
 
 func (h *SubscriptionHandler) Delete(c *gin.Context) {
-	var params DeleteSubscriptionRequest
-	if err := c.ShouldBindQuery(&params); err != nil {
+	var queryParams DeleteSubscriptionQueryRequest
+	if err := c.ShouldBindQuery(&queryParams); err != nil {
 		RespondError(c, http.StatusBadRequest, models.CodeInvalidRequest, err)
 		return
 	}
 
-	err := h.subscriptionService.Delete(c.Request.Context(), params.ToDomain())
+	var headerParams DeleteSubscriptionHeaderRequest
+	if err := c.ShouldBindHeader(&headerParams); err != nil {
+		RespondError(c, http.StatusBadRequest, models.CodeInvalidRequest, err)
+		return
+	}
+
+	err := h.subscriptionService.Delete(c.Request.Context(), queryParams.ToDomain(headerParams.SecretKey))
 	if errors.As(err, &models.ResourceNotFoundError{}) {
 		RespondError(c, http.StatusNotFound, models.CodeResourceNotFound, err)
 

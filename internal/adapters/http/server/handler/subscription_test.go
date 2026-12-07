@@ -139,25 +139,25 @@ func TestSubscriptionHandler_Create(t *testing.T) {
 func TestSubscriptionHandler_Delete(t *testing.T) {
 	startsAt := gofakeit.Date().UTC().Truncate(time.Second)
 
-	validRequestParams := handler.DeleteSubscriptionRequest{
+	validRequestParams := handler.DeleteSubscriptionQueryRequest{
 		StartsAt:  startsAt,
 		AliasHome: gofakeit.Word(),
 		AliasAway: gofakeit.Word(),
 		BaseURL:   gofakeit.URL(),
-		SecretKey: gofakeit.Password(true, true, true, false, false, 10),
 	}
+	validSecretKey := gofakeit.Password(true, true, true, false, false, 10)
 
-	validRequestURL := func() string {
+	validRequest := func() *http.Request {
 		req := httptest.NewRequest(http.MethodDelete, "/", nil)
 		q := req.URL.Query()
 		q.Add("starts_at", startsAt.Format(time.RFC3339))
 		q.Add("alias_home", validRequestParams.AliasHome)
 		q.Add("alias_away", validRequestParams.AliasAway)
 		q.Add("base_url", validRequestParams.BaseURL)
-		q.Add("secret_key", validRequestParams.SecretKey)
 		req.URL.RawQuery = q.Encode()
-		return req.URL.String()
-	}()
+		req.Header.Add("X-Secret-Key", validSecretKey)
+		return req
+	}
 
 	tests := []struct {
 		name                 string
@@ -176,16 +176,33 @@ func TestSubscriptionHandler_Delete(t *testing.T) {
 			expectedStatus: http.StatusBadRequest,
 			expectedResponseBody: handler.ErrorResponse{
 				Code:  string(models.CodeInvalidRequest),
-				Error: "Key: 'DeleteSubscriptionRequest.StartsAt' Error:Field validation for 'StartsAt' failed on the 'required' tag\nKey: 'DeleteSubscriptionRequest.AliasHome' Error:Field validation for 'AliasHome' failed on the 'required' tag\nKey: 'DeleteSubscriptionRequest.AliasAway' Error:Field validation for 'AliasAway' failed on the 'required' tag\nKey: 'DeleteSubscriptionRequest.BaseURL' Error:Field validation for 'BaseURL' failed on the 'required' tag\nKey: 'DeleteSubscriptionRequest.SecretKey' Error:Field validation for 'SecretKey' failed on the 'required' tag",
+				Error: "Key: 'DeleteSubscriptionQueryRequest.StartsAt' Error:Field validation for 'StartsAt' failed on the 'required' tag\nKey: 'DeleteSubscriptionQueryRequest.AliasHome' Error:Field validation for 'AliasHome' failed on the 'required' tag\nKey: 'DeleteSubscriptionQueryRequest.AliasAway' Error:Field validation for 'AliasAway' failed on the 'required' tag\nKey: 'DeleteSubscriptionQueryRequest.BaseURL' Error:Field validation for 'BaseURL' failed on the 'required' tag",
+			},
+		},
+		{
+			name: "it returns 400 when X-Secret-Key header is missing",
+			request: func() *http.Request {
+				req := validRequest()
+				req.Header.Del("X-Secret-Key")
+				return req
+			}(),
+			subscriptionService: func(t *testing.T) *mocks.SubscriptionService {
+				t.Helper()
+				return mocks.NewSubscriptionService(t)
+			},
+			expectedStatus: http.StatusBadRequest,
+			expectedResponseBody: handler.ErrorResponse{
+				Code:  string(models.CodeInvalidRequest),
+				Error: "Key: 'DeleteSubscriptionHeaderRequest.SecretKey' Error:Field validation for 'SecretKey' failed on the 'required' tag",
 			},
 		},
 		{
 			name:    "it returns 404 when subscription service returns a resource not found error",
-			request: httptest.NewRequest(http.MethodDelete, validRequestURL, nil),
+			request: validRequest(),
 			subscriptionService: func(t *testing.T) *mocks.SubscriptionService {
 				t.Helper()
 				m := mocks.NewSubscriptionService(t)
-				m.On("Delete", mock.AnythingOfType("context.backgroundCtx"), validRequestParams.ToDomain()).
+				m.On("Delete", mock.AnythingOfType("context.backgroundCtx"), validRequestParams.ToDomain(validSecretKey)).
 					Return(models.NewResourceNotFoundError(errors.New("subscription not found"))).
 					Once()
 				return m
@@ -198,11 +215,11 @@ func TestSubscriptionHandler_Delete(t *testing.T) {
 		},
 		{
 			name:    "it returns 422 when subscription service returns an unprocessable content error",
-			request: httptest.NewRequest(http.MethodDelete, validRequestURL, nil),
+			request: validRequest(),
 			subscriptionService: func(t *testing.T) *mocks.SubscriptionService {
 				t.Helper()
 				m := mocks.NewSubscriptionService(t)
-				m.On("Delete", mock.AnythingOfType("context.backgroundCtx"), validRequestParams.ToDomain()).
+				m.On("Delete", mock.AnythingOfType("context.backgroundCtx"), validRequestParams.ToDomain(validSecretKey)).
 					Return(models.NewUnprocessableContentError(errors.New("not allowed to delete successfully notified subscription"))).
 					Once()
 				return m
@@ -215,11 +232,11 @@ func TestSubscriptionHandler_Delete(t *testing.T) {
 		},
 		{
 			name:    "it returns 500 when subscription service returns an unexpected error",
-			request: httptest.NewRequest(http.MethodDelete, validRequestURL, nil),
+			request: validRequest(),
 			subscriptionService: func(t *testing.T) *mocks.SubscriptionService {
 				t.Helper()
 				m := mocks.NewSubscriptionService(t)
-				m.On("Delete", mock.AnythingOfType("context.backgroundCtx"), validRequestParams.ToDomain()).
+				m.On("Delete", mock.AnythingOfType("context.backgroundCtx"), validRequestParams.ToDomain(validSecretKey)).
 					Return(errors.New("unexpected error")).
 					Once()
 				return m
@@ -232,11 +249,11 @@ func TestSubscriptionHandler_Delete(t *testing.T) {
 		},
 		{
 			name:    "success - it returns 204",
-			request: httptest.NewRequest(http.MethodDelete, validRequestURL, nil),
+			request: validRequest(),
 			subscriptionService: func(t *testing.T) *mocks.SubscriptionService {
 				t.Helper()
 				m := mocks.NewSubscriptionService(t)
-				m.On("Delete", mock.AnythingOfType("context.backgroundCtx"), validRequestParams.ToDomain()).
+				m.On("Delete", mock.AnythingOfType("context.backgroundCtx"), validRequestParams.ToDomain(validSecretKey)).
 					Return(nil).
 					Once()
 				return m

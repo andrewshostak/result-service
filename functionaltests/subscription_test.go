@@ -250,13 +250,13 @@ func (s *FunctionalTestSuite) TestDeleteSubscription_Success() {
 	req, err := http.NewRequest(http.MethodDelete, url, nil)
 	s.Require().NoError(err)
 	req.Header.Add("Authorization", secretKey)
+	req.Header.Add("X-Secret-Key", secretKey)
 
 	q := req.URL.Query()
 	q.Add("starts_at", startsAt.Format(time.RFC3339))
 	q.Add("alias_home", teamSeeds[0].Alias)
 	q.Add("alias_away", teamSeeds[1].Alias)
 	q.Add("base_url", subscriptionUrl)
-	q.Add("secret_key", secretKey)
 	req.URL.RawQuery = q.Encode()
 
 	resp, err := s.httpClient.Do(req)
@@ -303,6 +303,42 @@ func (s *FunctionalTestSuite) TestDeleteSubscription_InvalidPayload() {
 	s.Equal(string(models.CodeInvalidRequest), response.Code)
 }
 
+func (s *FunctionalTestSuite) TestDeleteSubscription_MissingSecretKeyHeader() {
+	teamSeeds := testutils.SetupTeamsWithRelations(s.T(), s.db)
+
+	startsAt, err := time.Parse(time.RFC3339, "2026-01-04T20:00:00Z")
+
+	url := s.apiBaseURL + "/v1/subscriptions"
+	req, err := http.NewRequest(http.MethodDelete, url, nil)
+	s.Require().NoError(err)
+	req.Header.Add("Authorization", secretKey)
+
+	q := req.URL.Query()
+	q.Add("starts_at", startsAt.Format(time.RFC3339))
+	q.Add("alias_home", teamSeeds[0].Alias)
+	q.Add("alias_away", teamSeeds[1].Alias)
+	q.Add("base_url", gofakeit.URL())
+	req.URL.RawQuery = q.Encode()
+
+	resp, err := s.httpClient.Do(req)
+	s.Require().NoError(err)
+
+	defer func(Body io.ReadCloser) {
+		_ = Body.Close()
+	}(resp.Body)
+
+	s.Require().Equal(http.StatusBadRequest, resp.StatusCode)
+
+	body, err := io.ReadAll(resp.Body)
+	s.Require().NoError(err)
+
+	var response handler.ErrorResponse
+	err = json.Unmarshal(body, &response)
+	s.Require().NoError(err)
+	s.Contains(response.Error, "Key: 'DeleteSubscriptionHeaderRequest.SecretKey'")
+	s.Equal(string(models.CodeInvalidRequest), response.Code)
+}
+
 func (s *FunctionalTestSuite) TestDeleteSubscription_SuccessOtherMatchSubscriptionsExist() {
 	teamSeeds := testutils.SetupTeamsWithRelations(s.T(), s.db)
 
@@ -335,13 +371,13 @@ func (s *FunctionalTestSuite) TestDeleteSubscription_SuccessOtherMatchSubscripti
 	req, err := http.NewRequest(http.MethodDelete, url, nil)
 	s.Require().NoError(err)
 	req.Header.Add("Authorization", secretKey)
+	req.Header.Add("X-Secret-Key", secretKey)
 
 	q := req.URL.Query()
 	q.Add("starts_at", startsAt.Format(time.RFC3339))
 	q.Add("alias_home", teamSeeds[0].Alias)
 	q.Add("alias_away", teamSeeds[1].Alias)
 	q.Add("base_url", subscriptionUrl)
-	q.Add("secret_key", secretKey)
 	req.URL.RawQuery = q.Encode()
 
 	resp, err := s.httpClient.Do(req)
@@ -386,13 +422,13 @@ func (s *FunctionalTestSuite) TestDeleteSubscription_CheckResultTaskRelationDoes
 	req, err := http.NewRequest(http.MethodDelete, url, nil)
 	s.Require().NoError(err)
 	req.Header.Add("Authorization", secretKey)
+	req.Header.Add("X-Secret-Key", secretKey)
 
 	q := req.URL.Query()
 	q.Add("starts_at", startsAt.Format(time.RFC3339))
 	q.Add("alias_home", teamSeeds[0].Alias)
 	q.Add("alias_away", teamSeeds[1].Alias)
 	q.Add("base_url", subscriptionUrl)
-	q.Add("secret_key", secretKey)
 	req.URL.RawQuery = q.Encode()
 
 	resp, err := s.httpClient.Do(req)
@@ -427,13 +463,13 @@ func (s *FunctionalTestSuite) TestDeleteSubscription_AliasNotFound() {
 	req, err := http.NewRequest(http.MethodDelete, url, nil)
 	s.Require().NoError(err)
 	req.Header.Add("Authorization", secretKey)
+	req.Header.Add("X-Secret-Key", gofakeit.Password(true, true, true, false, false, 10))
 
 	q := req.URL.Query()
 	q.Add("starts_at", startsAt.Format(time.RFC3339))
 	q.Add("alias_home", "Alias1")
 	q.Add("alias_away", "Alias2")
 	q.Add("base_url", gofakeit.URL())
-	q.Add("secret_key", gofakeit.Password(true, true, true, false, false, 10))
 	req.URL.RawQuery = q.Encode()
 
 	resp, err := s.httpClient.Do(req)
@@ -464,13 +500,13 @@ func (s *FunctionalTestSuite) TestDeleteSubscription_MatchNotFound() {
 	req, err := http.NewRequest(http.MethodDelete, url, nil)
 	s.Require().NoError(err)
 	req.Header.Add("Authorization", secretKey)
+	req.Header.Add("X-Secret-Key", gofakeit.Password(true, true, true, false, false, 10))
 
 	q := req.URL.Query()
 	q.Add("starts_at", startsAt.Format(time.RFC3339))
 	q.Add("alias_home", teamSeeds[0].Alias)
 	q.Add("alias_away", teamSeeds[1].Alias)
 	q.Add("base_url", gofakeit.URL())
-	q.Add("secret_key", gofakeit.Password(true, true, true, false, false, 10))
 	req.URL.RawQuery = q.Encode()
 
 	resp, err := s.httpClient.Do(req)
@@ -511,13 +547,13 @@ func (s *FunctionalTestSuite) TestDeleteSubscription_SubscriptionNotFound() {
 	req, err := http.NewRequest(http.MethodDelete, url, nil)
 	s.Require().NoError(err)
 	req.Header.Add("Authorization", secretKey)
+	req.Header.Add("X-Secret-Key", gofakeit.Password(true, true, true, false, false, 10))
 
 	q := req.URL.Query()
 	q.Add("starts_at", startsAt.Format(time.RFC3339))
 	q.Add("alias_home", teamSeeds[0].Alias)
 	q.Add("alias_away", teamSeeds[1].Alias)
 	q.Add("base_url", baseURL)
-	q.Add("secret_key", gofakeit.Password(true, true, true, false, false, 10))
 	req.URL.RawQuery = q.Encode()
 
 	resp, err := s.httpClient.Do(req)
@@ -564,13 +600,13 @@ func (s *FunctionalTestSuite) TestDeleteSubscription_SubscriberAlreadyNotified()
 	req, err := http.NewRequest(http.MethodDelete, url, nil)
 	s.Require().NoError(err)
 	req.Header.Add("Authorization", secretKey)
+	req.Header.Add("X-Secret-Key", secretKey)
 
 	q := req.URL.Query()
 	q.Add("starts_at", startsAt.Format(time.RFC3339))
 	q.Add("alias_home", teamSeeds[0].Alias)
 	q.Add("alias_away", teamSeeds[1].Alias)
 	q.Add("base_url", subscriptionUrl)
-	q.Add("secret_key", secretKey)
 	req.URL.RawQuery = q.Encode()
 
 	resp, err := s.httpClient.Do(req)
