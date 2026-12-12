@@ -23,10 +23,16 @@ type Migrate struct {
 	PG PG
 }
 
+type EncryptSubscriptionKeys struct {
+	PG  PG
+	App App
+}
+
 type App struct {
 	Port            string        `env:"PORT" envDefault:"8080"`
 	HashedAPIKeys   []string      `env:"HASHED_API_KEYS" envSeparator:","`
 	SecretKey       string        `env:"SECRET_KEY,required"`
+	EncryptionKey   string        `env:"SUBSCRIPTION_ENCRYPTION_KEY,required"`
 	Timeout         time.Duration `env:"TIMEOUT" envDefault:"10s"`
 	ShutdownTimeout time.Duration `env:"SHUTDOWN_TIMEOUT" envDefault:"8s"` // 20% safety margin under Cloud Run's fixed ~10s SIGTERM-to-SIGKILL window
 }

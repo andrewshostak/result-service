@@ -34,3 +34,4 @@
 - [ ] fotmob "delayed" status (not_started, provider_status 25) hits the default case in result_checker.go and cancels the match instead of retrying
 - [ ] when result status fails then subscription status should be set to cancelled as well (not remain 'pending')
 - [ ] paused matches get retries every 5 minutes
+- [ ] subscription notifications are sequential. that's intended for the only existing client, but not optimal in case we would have multiple clients
