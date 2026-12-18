@@ -7,22 +7,29 @@ import (
 	"strings"
 
 	"github.com/andrewshostak/result-service/internal/app/models"
+	"github.com/andrewshostak/result-service/internal/infra/crypto"
 	"gorm.io/gorm"
 )
 
 type SubscriptionRepository struct {
-	db *gorm.DB
+	db     *gorm.DB
+	cipher *crypto.Cipher
 }
 
-func NewSubscriptionRepository(db *gorm.DB) *SubscriptionRepository {
-	return &SubscriptionRepository{db: db}
+func NewSubscriptionRepository(db *gorm.DB, cipher *crypto.Cipher) *SubscriptionRepository {
+	return &SubscriptionRepository{db: db, cipher: cipher}
 }
 
 func (r *SubscriptionRepository) Create(ctx context.Context, subscription models.Subscription) (*models.Subscription, error) {
+	encryptedKey, err := r.cipher.Encrypt(subscription.Key)
+	if err != nil {
+		return nil, fmt.Errorf("failed to encrypt subscription key: %w", err)
+	}
+
 	s := Subscription{
 		Url:     subscription.Url,
 		MatchID: subscription.MatchID,
-		Key:     subscription.Key,
+		Key:     encryptedKey,
 	}
 	result := r.db.WithContext(ctx).Create(&s)
 	if result.Error != nil {
@@ -36,7 +43,11 @@ func (r *SubscriptionRepository) Create(ctx context.Context, subscription models
 		return nil, fmt.Errorf("failed to create subscription: %w", result.Error)
 	}
 
-	domain := toDomainSubscription(s)
+	domain, err := toDomainSubscription(s, r.cipher.Decrypt)
+	if err != nil {
+		return nil, fmt.Errorf("failed to map subscription: %w", err)
+	}
+
 	return &domain, nil
 }
 
@@ -66,16 +77,25 @@ func (r *SubscriptionRepository) Get(ctx context.Context, id uint) (*models.Subs
 		return nil, fmt.Errorf("failed to get subscription by id: %w", result.Error)
 	}
 
-	domain := toDomainSubscription(subscription)
+	domain, err := toDomainSubscription(subscription, r.cipher.Decrypt)
+	if err != nil {
+		return nil, fmt.Errorf("failed to map subscription: %w", err)
+	}
+
 	return &domain, nil
 }
 
 func (r *SubscriptionRepository) One(ctx context.Context, matchID uint, key string, baseURL string) (*models.Subscription, error) {
+	encryptedKey, err := r.cipher.Encrypt(key)
+	if err != nil {
+		return nil, fmt.Errorf("failed to encrypt subscription key: %w", err)
+	}
+
 	var subscription Subscription
 	result := r.db.WithContext(ctx).
 		Where("match_id = ?", matchID).
 		Where("url LIKE ?", baseURL+"%").
-		Where("key = ?", key).
+		Where("key = ?", encryptedKey).
 		First(&subscription)
 
 	if result.Error != nil {
@@ -86,7 +106,11 @@ func (r *SubscriptionRepository) One(ctx context.Context, matchID uint, key stri
 		return nil, fmt.Errorf("failed to find subscription: %w", result.Error)
 	}
 
-	domain := toDomainSubscription(subscription)
+	domain, err := toDomainSubscription(subscription, r.cipher.Decrypt)
+	if err != nil {
+		return nil, fmt.Errorf("failed to map subscription: %w", err)
+	}
+
 	return &domain, nil
 }
 
@@ -100,7 +124,12 @@ func (r *SubscriptionRepository) List(ctx context.Context, matchID uint) ([]mode
 		return nil, fmt.Errorf("failed to list subscriptions by match id: %w", result.Error)
 	}
 
-	return toDomainSubscriptions(subscriptions), nil
+	domain, err := toDomainSubscriptions(subscriptions, r.cipher.Decrypt)
+	if err != nil {
+		return nil, fmt.Errorf("failed to map subscriptions: %w", err)
+	}
+
+	return domain, nil
 }
 
 func (r *SubscriptionRepository) ListByMatchAndStatus(ctx context.Context, matchID uint, status models.SubscriptionStatus) ([]models.Subscription, error) {
@@ -114,7 +143,12 @@ func (r *SubscriptionRepository) ListByMatchAndStatus(ctx context.Context, match
 		return nil, fmt.Errorf("failed to list subscriptions by match id and status: %w", result.Error)
 	}
 
-	return toDomainSubscriptions(subscriptions), nil
+	domain, err := toDomainSubscriptions(subscriptions, r.cipher.Decrypt)
+	if err != nil {
+		return nil, fmt.Errorf("failed to map subscriptions: %w", err)
+	}
+
+	return domain, nil
 }
 
 func (r *SubscriptionRepository) Update(ctx context.Context, id uint, subscription models.Subscription) error {

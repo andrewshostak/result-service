@@ -18,6 +18,7 @@ import (
 	"github.com/andrewshostak/result-service/internal/app/match"
 	"github.com/andrewshostak/result-service/internal/app/subscription"
 	"github.com/andrewshostak/result-service/internal/infra/cloudtasks"
+	"github.com/andrewshostak/result-service/internal/infra/crypto"
 	"github.com/andrewshostak/result-service/internal/infra/googleauth"
 	"github.com/andrewshostak/result-service/internal/infra/http/server"
 	"github.com/andrewshostak/result-service/internal/infra/http/server/middleware"
@@ -47,6 +48,7 @@ func startServer(_ *cobra.Command, _ []string) {
 
 	db := postgres.EstablishDatabaseConnection(cfg.PG)
 	httpClient := http.Client{Timeout: cfg.App.Timeout - (2 * time.Second)}
+	cipher := crypto.NewCipher(cfg.App.EncryptionKey)
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
@@ -72,7 +74,7 @@ func startServer(_ *cobra.Command, _ []string) {
 	matchRepository := repository.NewMatchRepository(db)
 	providerTeamRepository := repository.NewProviderTeamRepository(db)
 	providerMatchRepository := repository.NewProviderMatchRepository(db)
-	subscriptionRepository := repository.NewSubscriptionRepository(db)
+	subscriptionRepository := repository.NewSubscriptionRepository(db, cipher)
 	checkResultTaskRepository := repository.NewCheckResultTaskRepository(db)
 
 	providers := []match.ResultProvider{fotmobClient}

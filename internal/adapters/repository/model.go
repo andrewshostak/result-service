@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/andrewshostak/result-service/internal/app/models"
@@ -157,30 +158,40 @@ func toDomainMatch(m Match) models.Match {
 	}
 }
 
-func toDomainSubscription(s Subscription) models.Subscription {
+func toDomainSubscription(s Subscription, decrypt func(string) (string, error)) (models.Subscription, error) {
 	var match models.Match
 
 	if s.Match != nil {
 		match = toDomainMatch(*s.Match)
 	}
 
+	key, err := decrypt(s.Key)
+	if err != nil {
+		return models.Subscription{}, fmt.Errorf("failed to decrypt subscription key: %w", err)
+	}
+
 	return models.Subscription{
 		ID:         s.ID,
 		Url:        s.Url,
 		MatchID:    s.MatchID,
-		Key:        s.Key,
+		Key:        key,
 		CreatedAt:  s.CreatedAt,
 		Status:     models.SubscriptionStatus(s.Status),
 		NotifiedAt: s.NotifiedAt,
 		Match:      &match,
-	}
+	}, nil
 }
 
-func toDomainSubscriptions(s []Subscription) []models.Subscription {
+func toDomainSubscriptions(s []Subscription, decrypt func(string) (string, error)) ([]models.Subscription, error) {
 	subscriptions := make([]models.Subscription, 0, len(s))
 	for i := range s {
-		subscriptions = append(subscriptions, toDomainSubscription(s[i]))
+		subscription, err := toDomainSubscription(s[i], decrypt)
+		if err != nil {
+			return nil, err
+		}
+
+		subscriptions = append(subscriptions, subscription)
 	}
 
-	return subscriptions
+	return subscriptions, nil
 }
