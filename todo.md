@@ -1,5 +1,5 @@
 ## Improvements
-- [ ] encode secret keys, do not store them in plain text, consider to create a table for subscribers and store the secret there
+- [X] encode secret keys, do not store them in plain text
 - [ ] find a proper way of handling env secrets (remove secrets from `service.yaml`)
 - [X] REST review follow-ups
   - [X] move `secret_key` out of the `DELETE /v1/subscriptions` query string into a request header (currently logged in plaintext via query params)
