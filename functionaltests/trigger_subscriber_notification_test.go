@@ -93,7 +93,7 @@ func (s *FunctionalTestSuite) TestTriggerSubscriberNotification_SubscriptionAlre
 	subscription := testutils.CreateSubscription(s.T(), s.db, testutils.FakeRepositorySubscription(func(sub *repository.Subscription) {
 		sub.MatchID = match.ID
 		sub.Url = gofakeit.URL()
-		sub.Key = gofakeit.UUID()
+		sub.Key = encryptSubscriptionKey(s.T(), gofakeit.UUID())
 		sub.Status = string(models.SuccessfulSub)
 	}))
 
@@ -141,7 +141,7 @@ func (s *FunctionalTestSuite) TestTriggerSubscriberNotification_MatchScoreNotSet
 	subscription := testutils.CreateSubscription(s.T(), s.db, testutils.FakeRepositorySubscription(func(sub *repository.Subscription) {
 		sub.MatchID = match.ID
 		sub.Url = gofakeit.URL()
-		sub.Key = gofakeit.UUID()
+		sub.Key = encryptSubscriptionKey(s.T(), gofakeit.UUID())
 		sub.Status = string(models.PendingSub)
 	}))
 
@@ -189,10 +189,11 @@ func (s *FunctionalTestSuite) TestTriggerSubscriberNotification_SubscriberReturn
 	match := testutils.CreateMatch(s.T(), s.db, matchToCreate)
 
 	path := fmt.Sprintf("/matches/%d", match.ID)
+	plaintextKey := gofakeit.UUID()
 	subscription := testutils.CreateSubscription(s.T(), s.db, testutils.FakeRepositorySubscription(func(sub *repository.Subscription) {
 		sub.MatchID = match.ID
 		sub.Url = fmt.Sprintf("%s%s", s.smockerBaseURL, path)
-		sub.Key = gofakeit.UUID()
+		sub.Key = encryptSubscriptionKey(s.T(), plaintextKey)
 		sub.Status = string(models.PendingSub)
 	}))
 
@@ -203,7 +204,7 @@ func (s *FunctionalTestSuite) TestTriggerSubscriberNotification_SubscriberReturn
 	testutils.MockHTTPRequest(s.T(), s.smockerAdminURL, path,
 		testutils.WithMethod(http.MethodPatch),
 		testutils.WithRequestBody(string(payload)),
-		testutils.WithRequestHeaders(http.Header{"Authorization": {subscription.Key}, "Content-Type": {"application/json"}}),
+		testutils.WithRequestHeaders(http.Header{"Authorization": {plaintextKey}, "Content-Type": {"application/json"}}),
 		testutils.WithStatusCode(http.StatusInternalServerError),
 	)
 
@@ -261,10 +262,11 @@ func (s *FunctionalTestSuite) TestTriggerSubscriberNotification_SubscriberReturn
 	match := testutils.CreateMatch(s.T(), s.db, matchToCreate)
 
 	path := fmt.Sprintf("/matches/%d", match.ID)
+	plaintextKey := gofakeit.UUID()
 	subscription := testutils.CreateSubscription(s.T(), s.db, testutils.FakeRepositorySubscription(func(sub *repository.Subscription) {
 		sub.MatchID = match.ID
 		sub.Url = fmt.Sprintf("%s%s", s.smockerBaseURL, path)
-		sub.Key = gofakeit.UUID()
+		sub.Key = encryptSubscriptionKey(s.T(), plaintextKey)
 		sub.Status = string(models.PendingSub)
 	}))
 
@@ -275,7 +277,7 @@ func (s *FunctionalTestSuite) TestTriggerSubscriberNotification_SubscriberReturn
 	testutils.MockHTTPRequest(s.T(), s.smockerAdminURL, path,
 		testutils.WithMethod(http.MethodPatch),
 		testutils.WithRequestBody(string(payload)),
-		testutils.WithRequestHeaders(http.Header{"Authorization": {subscription.Key}, "Content-Type": {"application/json"}}),
+		testutils.WithRequestHeaders(http.Header{"Authorization": {plaintextKey}, "Content-Type": {"application/json"}}),
 		testutils.WithStatusCode(http.StatusNoContent),
 	)
 

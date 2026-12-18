@@ -8,13 +8,16 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"testing"
 	"time"
 
 	"github.com/andrewshostak/result-service/internal/adapters/http/server/handler"
 	"github.com/andrewshostak/result-service/internal/adapters/repository"
 	"github.com/andrewshostak/result-service/internal/app/models"
+	"github.com/andrewshostak/result-service/internal/infra/crypto"
 	"github.com/andrewshostak/result-service/testutils"
 	"github.com/brianvoe/gofakeit/v6"
+	"github.com/stretchr/testify/require"
 )
 
 func (s *FunctionalTestSuite) TestCreateSubscription_Success() {
@@ -57,7 +60,9 @@ func (s *FunctionalTestSuite) TestCreateSubscription_Success() {
 	s.Greater(subs[0].ID, uint(0))
 	s.Equal(subs[0].MatchID, subs[0].MatchID)
 	s.Equal(subs[0].Url, requestPayload.URL)
-	s.Equal(subs[0].Key, requestPayload.SecretKey)
+	decryptedKey, err := crypto.NewCipher(subscriptionEncryptionKey).Decrypt(subs[0].Key)
+	s.Require().NoError(err)
+	s.Equal(requestPayload.SecretKey, decryptedKey)
 	s.Equal(subs[0].Status, string(models.PendingSub))
 	s.GreaterOrEqual(subs[0].CreatedAt.Unix(), now.Unix())
 	s.Nil(subs[0].NotifiedAt)
@@ -192,7 +197,7 @@ func (s *FunctionalTestSuite) TestCreateSubscription_SubscriptionAlreadyExists()
 	existingSub := testutils.CreateSubscription(s.T(), s.db, repository.Subscription{
 		MatchID: requestPayload.MatchID,
 		Url:     requestPayload.URL,
-		Key:     requestPayload.SecretKey,
+		Key:     encryptSubscriptionKey(s.T(), requestPayload.SecretKey),
 		Status:  string(models.PendingSub),
 	})
 
@@ -235,7 +240,7 @@ func (s *FunctionalTestSuite) TestDeleteSubscription_Success() {
 	_ = testutils.CreateSubscription(s.T(), s.db, repository.Subscription{
 		MatchID: createdMatch.ID,
 		Url:     subscriptionUrl,
-		Key:     secretKey,
+		Key:     encryptSubscriptionKey(s.T(), secretKey),
 		Status:  string(models.PendingSub),
 	})
 
@@ -356,14 +361,14 @@ func (s *FunctionalTestSuite) TestDeleteSubscription_SuccessOtherMatchSubscripti
 	_ = testutils.CreateSubscription(s.T(), s.db, repository.Subscription{
 		MatchID: createdMatch.ID,
 		Url:     subscriptionUrl,
-		Key:     secretKey,
+		Key:     encryptSubscriptionKey(s.T(), secretKey),
 		Status:  string(models.PendingSub),
 	})
 
 	otherSubscription := testutils.CreateSubscription(s.T(), s.db, repository.Subscription{
 		MatchID: createdMatch.ID,
 		Url:     gofakeit.URL(),
-		Key:     gofakeit.Password(true, true, true, false, false, 10),
+		Key:     encryptSubscriptionKey(s.T(), gofakeit.Password(true, true, true, false, false, 10)),
 		Status:  string(models.PendingSub),
 	})
 
@@ -414,7 +419,7 @@ func (s *FunctionalTestSuite) TestDeleteSubscription_CheckResultTaskRelationDoes
 	_ = testutils.CreateSubscription(s.T(), s.db, repository.Subscription{
 		MatchID: createdMatch.ID,
 		Url:     subscriptionUrl,
-		Key:     secretKey,
+		Key:     encryptSubscriptionKey(s.T(), secretKey),
 		Status:  string(models.PendingSub),
 	})
 
@@ -592,7 +597,7 @@ func (s *FunctionalTestSuite) TestDeleteSubscription_SubscriberAlreadyNotified()
 	_ = testutils.CreateSubscription(s.T(), s.db, repository.Subscription{
 		MatchID: createdMatch.ID,
 		Url:     subscriptionUrl,
-		Key:     secretKey,
+		Key:     encryptSubscriptionKey(s.T(), secretKey),
 		Status:  string(models.SuccessfulSub),
 	})
 
@@ -626,4 +631,13 @@ func (s *FunctionalTestSuite) TestDeleteSubscription_SubscriberAlreadyNotified()
 	s.Require().NoError(err)
 	s.Contains(response.Error, "not allowed to delete successfully notified subscription")
 	s.Equal(string(models.CodeUnprocessableContent), response.Code)
+}
+
+func encryptSubscriptionKey(t *testing.T, plaintext string) string {
+	t.Helper()
+
+	encrypted, err := crypto.NewCipher(subscriptionEncryptionKey).Encrypt(plaintext)
+	require.NoError(t, err)
+
+	return encrypted
 }
