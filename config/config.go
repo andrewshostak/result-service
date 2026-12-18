@@ -23,11 +23,6 @@ type Migrate struct {
 	PG PG
 }
 
-type EncryptSubscriptionKeys struct {
-	PG  PG
-	App App
-}
-
 type App struct {
 	Port            string        `env:"PORT" envDefault:"8080"`
 	HashedAPIKeys   []string      `env:"HASHED_API_KEYS" envSeparator:","`
