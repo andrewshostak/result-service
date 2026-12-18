@@ -440,7 +440,7 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_MatchNotFinished() 
 	_ = testutils.CreateSubscription(s.T(), s.db, testutils.FakeRepositorySubscription(func(sub *repository.Subscription) {
 		sub.MatchID = match.ID
 		sub.Url = gofakeit.URL()
-		sub.Key = gofakeit.UUID()
+		sub.Key = encryptSubscriptionKey(s.T(), gofakeit.UUID())
 	}))
 
 	checkResultTask := testutils.CreateCheckResultTask(s.T(), s.db, repository.CheckResultTask{
@@ -552,7 +552,7 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_MatchNotFinishedAnd
 	_ = testutils.CreateSubscription(s.T(), s.db, testutils.FakeRepositorySubscription(func(sub *repository.Subscription) {
 		sub.MatchID = match.ID
 		sub.Url = gofakeit.URL()
-		sub.Key = gofakeit.UUID()
+		sub.Key = encryptSubscriptionKey(s.T(), gofakeit.UUID())
 	}))
 
 	matchesResponse := testutils.FakeMatchesResponse()
@@ -654,7 +654,7 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_MatchFinished() {
 	_ = testutils.CreateSubscription(s.T(), s.db, testutils.FakeRepositorySubscription(func(sub *repository.Subscription) {
 		sub.MatchID = match.ID
 		sub.Url = gofakeit.URL()
-		sub.Key = gofakeit.UUID()
+		sub.Key = encryptSubscriptionKey(s.T(), gofakeit.UUID())
 	}))
 
 	checkResultTask := testutils.CreateCheckResultTask(s.T(), s.db, repository.CheckResultTask{
