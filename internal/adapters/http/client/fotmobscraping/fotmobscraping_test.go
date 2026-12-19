@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -77,6 +78,10 @@ func TestClient_GetTeamFixtures(t *testing.T) {
 
 	const responseBodyWithoutNextData = "<html><body>no data here</body></html>"
 	const responseBodyWithInvalidPageProps = `<html><body><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps": not valid json}}</script></body></html>`
+
+	// maxPageBodySize mirrors the unexported limit in fotmobscraping.go.
+	const maxPageBodySize = 10 << 20
+	responseBodyTooLarge := strings.Repeat("a", maxPageBodySize+1)
 
 	tests := []struct {
 		name        string
@@ -163,6 +168,21 @@ func TestClient_GetTeamFixtures(t *testing.T) {
 				return httpManager
 			},
 			expectedErr: fmt.Errorf("failed to fetch team fixtures page: failed to decode __NEXT_DATA__ on page %s: invalid character 'o' in literal null (expecting 'u')", path),
+		},
+		{
+			name: "it returns an error if the response body exceeds the size limit",
+			httpManager: func(t *testing.T) fotmobscraping.HTTPManager {
+				t.Helper()
+				httpManager := mocks.NewHTTPManager(t)
+				httpManager.
+					On("Do", mock.MatchedBy(func(actual *http.Request) bool {
+						return testutils.CompareRequest(t, req, actual)
+					})).
+					Return(&http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(bytes.NewBufferString(responseBodyTooLarge))}, nil).
+					Once()
+				return httpManager
+			},
+			expectedErr: fmt.Errorf("failed to fetch team fixtures page: page %s response body exceeds %d bytes limit", path, maxPageBodySize),
 		},
 		{
 			name: "it returns an error if fallback doesn't contain the team key",

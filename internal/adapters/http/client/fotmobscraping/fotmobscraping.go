@@ -15,6 +15,9 @@ import (
 
 var nextDataPattern = regexp.MustCompile(`(?s)<script id="__NEXT_DATA__"[^>]*>(.*?)</script>`)
 
+// maxPageBodySize caps the response size we'll read, well above the ~2.8 MB observed for a real team page.
+const maxPageBodySize = 10 << 20 // 10 MiB
+
 type Client struct {
 	httpClient HTTPManager
 	logger     Logger
@@ -82,9 +85,13 @@ func (c *Client) fetchPageProps(ctx context.Context, path string) (json.RawMessa
 		return nil, errors.New(fmt.Sprintf("failed to get page %s, status code %d", path, res.StatusCode))
 	}
 
-	body, err := io.ReadAll(res.Body)
+	body, err := io.ReadAll(io.LimitReader(res.Body, maxPageBodySize+1))
 	if err != nil {
 		return nil, fmt.Errorf("failed to read page %s response body: %w", path, err)
+	}
+
+	if len(body) > maxPageBodySize {
+		return nil, fmt.Errorf("page %s response body exceeds %d bytes limit", path, maxPageBodySize)
 	}
 
 	match := nextDataPattern.FindSubmatch(body)
