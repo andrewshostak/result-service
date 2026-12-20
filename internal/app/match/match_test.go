@@ -100,7 +100,7 @@ func TestMatchService_Create(t *testing.T) {
 		aliasRepository           func(t *testing.T) *mocks.AliasRepository
 		matchRepository           func(t *testing.T) *mocks.MatchRepository
 		providerTeamRepository    func(t *testing.T) *mocks.ProviderTeamRepository
-		resultProvider            func(t *testing.T) *mocks.ResultProvider
+		matchProviders            func(t *testing.T) []match.MatchProvider
 		providerMatchRepository   func(t *testing.T) *mocks.ProviderMatchRepository
 		checkResultTaskRepository func(t *testing.T) *mocks.CheckResultTaskRepository
 		taskClient                func(t *testing.T) *mocks.TaskClient
@@ -197,186 +197,6 @@ func TestMatchService_Create(t *testing.T) {
 			expectedErr: fmt.Errorf("match already exists with result status: %s", matchResultReceived.ResultStatus),
 		},
 		{
-			name:  "it returns an error when home provider team is not found",
-			input: createMatchRequest,
-			aliasRepository: func(t *testing.T) *mocks.AliasRepository {
-				t.Helper()
-				m := mocks.NewAliasRepository(t)
-				m.On("Find", ctx, aliasHomeName).Return(&aliasHome, nil).Once()
-				m.On("Find", ctx, aliasAwayName).Return(&aliasAway, nil).Once()
-				return m
-			},
-			matchRepository: func(t *testing.T) *mocks.MatchRepository {
-				t.Helper()
-				m := mocks.NewMatchRepository(t)
-				m.On("One", ctx, models.Match{
-					HomeTeamID: aliasHome.TeamID,
-					AwayTeamID: aliasAway.TeamID,
-					StartsAt:   startsAt.UTC(),
-				}).Return(nil, models.NewResourceNotFoundError(errors.New("not found"))).Once()
-				return m
-			},
-			providerTeamRepository: func(t *testing.T) *mocks.ProviderTeamRepository {
-				t.Helper()
-				m := mocks.NewProviderTeamRepository(t)
-				m.On("FindByTeamAndProvider", ctx, aliasHome.TeamID, "fotmob").Return(nil, models.NewResourceNotFoundError(errors.New("not found"))).Once()
-				return m
-			},
-			expectedErr: fmt.Errorf("provider team for home team id %d not found", aliasHome.TeamID),
-		},
-		{
-			name:  "it returns an error when away provider team is not found",
-			input: createMatchRequest,
-			aliasRepository: func(t *testing.T) *mocks.AliasRepository {
-				t.Helper()
-				m := mocks.NewAliasRepository(t)
-				m.On("Find", ctx, aliasHomeName).Return(&aliasHome, nil).Once()
-				m.On("Find", ctx, aliasAwayName).Return(&aliasAway, nil).Once()
-				return m
-			},
-			matchRepository: func(t *testing.T) *mocks.MatchRepository {
-				t.Helper()
-				m := mocks.NewMatchRepository(t)
-				m.On("One", ctx, models.Match{
-					HomeTeamID: aliasHome.TeamID,
-					AwayTeamID: aliasAway.TeamID,
-					StartsAt:   startsAt.UTC(),
-				}).Return(nil, models.NewResourceNotFoundError(errors.New("not found"))).Once()
-				return m
-			},
-			providerTeamRepository: func(t *testing.T) *mocks.ProviderTeamRepository {
-				t.Helper()
-				m := mocks.NewProviderTeamRepository(t)
-				m.On("FindByTeamAndProvider", ctx, aliasHome.TeamID, "fotmob").Return(&providerTeamHome, nil).Once()
-				m.On("FindByTeamAndProvider", ctx, aliasAway.TeamID, "fotmob").Return(nil, models.NewResourceNotFoundError(errors.New("not found"))).Once()
-				return m
-			},
-			expectedErr: fmt.Errorf("provider team for away team id %d not found", aliasAway.TeamID),
-		},
-		{
-			name:  "it returns an error when matches retrieval from provider api fails",
-			input: createMatchRequest,
-			aliasRepository: func(t *testing.T) *mocks.AliasRepository {
-				t.Helper()
-				m := mocks.NewAliasRepository(t)
-				m.On("Find", ctx, aliasHomeName).Return(&aliasHome, nil).Once()
-				m.On("Find", ctx, aliasAwayName).Return(&aliasAway, nil).Once()
-				return m
-			},
-			matchRepository: func(t *testing.T) *mocks.MatchRepository {
-				t.Helper()
-				m := mocks.NewMatchRepository(t)
-				m.On("One", ctx, models.Match{
-					HomeTeamID: aliasHome.TeamID,
-					AwayTeamID: aliasAway.TeamID,
-					StartsAt:   startsAt.UTC(),
-				}).Return(nil, models.NewResourceNotFoundError(errors.New("not found"))).Once()
-				return m
-			},
-			providerTeamRepository: func(t *testing.T) *mocks.ProviderTeamRepository {
-				t.Helper()
-				m := mocks.NewProviderTeamRepository(t)
-				m.On("FindByTeamAndProvider", ctx, aliasHome.TeamID, "fotmob").Return(&providerTeamHome, nil).Once()
-				m.On("FindByTeamAndProvider", ctx, aliasAway.TeamID, "fotmob").Return(&providerTeamAway, nil).Once()
-				return m
-			},
-			resultProvider: func(t *testing.T) *mocks.ResultProvider {
-				t.Helper()
-				m := mocks.NewResultProvider(t)
-				m.On("GetMatches", ctx, startsAt.UTC()).Return(nil, errUnexpected).Once()
-				m.On("Name").Return("fotmob").Once()
-				return m
-			},
-			expectedErr: fmt.Errorf("failed to get matches from provider api: %w", fmt.Errorf("failed to get matches across providers: %w", fmt.Errorf("failed to get matches from provider fotmob: %w", errUnexpected))),
-		},
-		{
-			name:  "it returns an error when provider api result doesn't contain expected match",
-			input: createMatchRequest,
-			aliasRepository: func(t *testing.T) *mocks.AliasRepository {
-				t.Helper()
-				m := mocks.NewAliasRepository(t)
-				m.On("Find", ctx, aliasHomeName).Return(&aliasHome, nil).Once()
-				m.On("Find", ctx, aliasAwayName).Return(&aliasAway, nil).Once()
-				return m
-			},
-			matchRepository: func(t *testing.T) *mocks.MatchRepository {
-				t.Helper()
-				m := mocks.NewMatchRepository(t)
-				m.On("One", ctx, models.Match{
-					HomeTeamID: aliasHome.TeamID,
-					AwayTeamID: aliasAway.TeamID,
-					StartsAt:   startsAt.UTC(),
-				}).Return(nil, fmt.Errorf("match not found: %w", models.NewResourceNotFoundError(errors.New("not found")))).Once()
-				return m
-			},
-			providerTeamRepository: func(t *testing.T) *mocks.ProviderTeamRepository {
-				t.Helper()
-				m := mocks.NewProviderTeamRepository(t)
-				m.On("FindByTeamAndProvider", ctx, aliasHome.TeamID, "fotmob").Return(&providerTeamHome, nil).Once()
-				m.On("FindByTeamAndProvider", ctx, aliasAway.TeamID, "fotmob").Return(&providerTeamAway, nil).Once()
-				return m
-			},
-			resultProvider: func(t *testing.T) *mocks.ResultProvider {
-				t.Helper()
-				m := mocks.NewResultProvider(t)
-				m.On("GetMatches", ctx, startsAt.UTC()).Return(
-					[]models.ProviderAPIMatch{testutils.FakeProviderAPIMatch(func(r *models.ProviderAPIMatch) {
-						r.HomeID = "123123123"
-					}),
-					}, nil).Once()
-				m.On("Name").Return("fotmob").Once()
-				return m
-			},
-			expectedErr: fmt.Errorf("provider match with home provider team id %s and away provider team id %s is not found: %w", providerTeamHomeID, providerTeamAwayID, errors.New("match not found")),
-		},
-		{
-			name:  "it returns an error when provider api match has unexpected status",
-			input: createMatchRequest,
-			aliasRepository: func(t *testing.T) *mocks.AliasRepository {
-				t.Helper()
-				m := mocks.NewAliasRepository(t)
-				m.On("Find", ctx, aliasHomeName).Return(&aliasHome, nil).Once()
-				m.On("Find", ctx, aliasAwayName).Return(&aliasAway, nil).Once()
-				return m
-			},
-			matchRepository: func(t *testing.T) *mocks.MatchRepository {
-				t.Helper()
-				m := mocks.NewMatchRepository(t)
-				m.On("One", ctx, models.Match{
-					HomeTeamID: aliasHome.TeamID,
-					AwayTeamID: aliasAway.TeamID,
-					StartsAt:   startsAt.UTC(),
-				}).Return(nil, fmt.Errorf("match not found: %w", models.NewResourceNotFoundError(errors.New("not found")))).Once()
-				return m
-			},
-			providerTeamRepository: func(t *testing.T) *mocks.ProviderTeamRepository {
-				t.Helper()
-				m := mocks.NewProviderTeamRepository(t)
-				m.On("FindByTeamAndProvider", ctx, aliasHome.TeamID, "fotmob").Return(&providerTeamHome, nil).Once()
-				m.On("FindByTeamAndProvider", ctx, aliasAway.TeamID, "fotmob").Return(&providerTeamAway, nil).Once()
-				return m
-			},
-			resultProvider: func(t *testing.T) *mocks.ResultProvider {
-				t.Helper()
-				m := mocks.NewResultProvider(t)
-				m.On("GetMatches", ctx, startsAt.UTC()).Return(
-					[]models.ProviderAPIMatch{
-						testutils.FakeProviderAPIMatch(func(r *models.ProviderAPIMatch) {
-							r.ID = providerAPIMatchID
-							r.Time = startsAt.UTC()
-							r.HomeID = providerTeamHomeID
-							r.AwayID = providerTeamAwayID
-							r.HomeScore = 0
-							r.AwayScore = 0
-							r.Status = models.StatusMatchUnknown
-						}),
-					}, nil).Once()
-				m.On("Name").Return("fotmob").Once()
-				return m
-			},
-			expectedErr: fmt.Errorf("result check scheduling is not allowed for this match, provider match status is %s", models.StatusMatchUnknown),
-		},
-		{
 			name:  "it returns an error when match saving fails",
 			input: createMatchRequest,
 			aliasRepository: func(t *testing.T) *mocks.AliasRepository {
@@ -393,13 +213,173 @@ func TestMatchService_Create(t *testing.T) {
 					HomeTeamID: aliasHome.TeamID,
 					AwayTeamID: aliasAway.TeamID,
 					StartsAt:   startsAt.UTC(),
-				}).Return(nil, fmt.Errorf("match not found: %w", models.NewResourceNotFoundError(errors.New("not found")))).Once()
+				}).Return(nil, models.NewResourceNotFoundError(errors.New("not found"))).Once()
 				m.On("Save", ctx, (*uint)(nil), models.Match{
 					HomeTeamID:   aliasHome.TeamID,
 					AwayTeamID:   aliasAway.TeamID,
 					StartsAt:     startsAt.UTC(),
 					ResultStatus: models.NotScheduled,
 				}).Return(nil, errUnexpected).Once()
+				return m
+			},
+			expectedErr: fmt.Errorf("failed to save match with team ids %d and %d starting at %s: %w", aliasHome.TeamID, aliasAway.TeamID, startsAt.UTC(), errUnexpected),
+		},
+		{
+			name:  "it returns an error when no provider's team is registered",
+			input: createMatchRequest,
+			aliasRepository: func(t *testing.T) *mocks.AliasRepository {
+				t.Helper()
+				m := mocks.NewAliasRepository(t)
+				m.On("Find", ctx, aliasHomeName).Return(&aliasHome, nil).Once()
+				m.On("Find", ctx, aliasAwayName).Return(&aliasAway, nil).Once()
+				return m
+			},
+			matchRepository: func(t *testing.T) *mocks.MatchRepository {
+				t.Helper()
+				m := mocks.NewMatchRepository(t)
+				savedMatch := testutils.FakeMatch(func(r *models.Match) {
+					r.ID = matchID
+					r.HomeTeamID = aliasHome.TeamID
+					r.AwayTeamID = aliasAway.TeamID
+					r.StartsAt = startsAt.UTC()
+					r.ResultStatus = models.NotScheduled
+				})
+				m.On("One", ctx, models.Match{
+					HomeTeamID: aliasHome.TeamID,
+					AwayTeamID: aliasAway.TeamID,
+					StartsAt:   startsAt.UTC(),
+				}).Return(nil, models.NewResourceNotFoundError(errors.New("not found"))).Once()
+				m.On("Save", ctx, (*uint)(nil), models.Match{
+					HomeTeamID:   aliasHome.TeamID,
+					AwayTeamID:   aliasAway.TeamID,
+					StartsAt:     startsAt.UTC(),
+					ResultStatus: models.NotScheduled,
+				}).Return(&savedMatch, nil).Once()
+				return m
+			},
+			providerTeamRepository: func(t *testing.T) *mocks.ProviderTeamRepository {
+				t.Helper()
+				m := mocks.NewProviderTeamRepository(t)
+				m.On("FindByTeamAndProvider", ctx, aliasHome.TeamID, "fotmob").Return(nil, models.NewResourceNotFoundError(errors.New("not found"))).Once()
+				return m
+			},
+			matchProviders: func(t *testing.T) []match.MatchProvider {
+				t.Helper()
+				finder := mocks.NewMatchProvider(t)
+				finder.On("Name").Return("fotmob").Once()
+				return []match.MatchProvider{finder}
+			},
+			expectedErr: fmt.Errorf("fotmob: provider team for home team id %d not found", aliasHome.TeamID),
+		},
+		{
+			name:  "success - a provider whose team isn't registered is skipped, another provider still schedules the match",
+			input: createMatchRequest,
+			aliasRepository: func(t *testing.T) *mocks.AliasRepository {
+				t.Helper()
+				m := mocks.NewAliasRepository(t)
+				m.On("Find", ctx, aliasHomeName).Return(&aliasHome, nil).Once()
+				m.On("Find", ctx, aliasAwayName).Return(&aliasAway, nil).Once()
+				return m
+			},
+			matchRepository: func(t *testing.T) *mocks.MatchRepository {
+				t.Helper()
+				m := mocks.NewMatchRepository(t)
+				savedMatch := testutils.FakeMatch(func(r *models.Match) {
+					r.ID = matchID
+					r.HomeTeamID = aliasHome.TeamID
+					r.AwayTeamID = aliasAway.TeamID
+					r.StartsAt = startsAt.UTC()
+					r.ResultStatus = models.NotScheduled
+				})
+				updatedMatch := savedMatch
+				updatedMatch.ResultStatus = models.Scheduled
+				m.On("One", ctx, models.Match{
+					HomeTeamID: aliasHome.TeamID,
+					AwayTeamID: aliasAway.TeamID,
+					StartsAt:   startsAt.UTC(),
+				}).Return(nil, models.NewResourceNotFoundError(errors.New("not found"))).Once()
+				m.On("Save", ctx, (*uint)(nil), models.Match{
+					HomeTeamID:   aliasHome.TeamID,
+					AwayTeamID:   aliasAway.TeamID,
+					StartsAt:     startsAt.UTC(),
+					ResultStatus: models.NotScheduled,
+				}).Return(&savedMatch, nil).Once()
+				m.On("Update", ctx, matchID, models.Match{ResultStatus: models.Scheduled}).Return(&updatedMatch, nil).Once()
+				return m
+			},
+			providerTeamRepository: func(t *testing.T) *mocks.ProviderTeamRepository {
+				t.Helper()
+				m := mocks.NewProviderTeamRepository(t)
+				m.On("FindByTeamAndProvider", ctx, aliasHome.TeamID, "fotmob_scraping").Return(nil, models.NewResourceNotFoundError(errors.New("not found"))).Once()
+				m.On("FindByTeamAndProvider", ctx, aliasHome.TeamID, "fotmob").Return(&providerTeamHome, nil).Once()
+				m.On("FindByTeamAndProvider", ctx, aliasAway.TeamID, "fotmob").Return(&providerTeamAway, nil).Once()
+				return m
+			},
+			matchProviders: func(t *testing.T) []match.MatchProvider {
+				t.Helper()
+				failing := mocks.NewMatchProvider(t)
+				failing.On("Name").Return("fotmob_scraping").Once()
+				succeeding := mocks.NewMatchProvider(t)
+				succeeding.On("Name").Return("fotmob").Once()
+				succeeding.On("FindMatch", ctx, providerTeamHomeID, providerTeamAwayID, startsAt.UTC()).Return(&providerAPIMatch, nil).Once()
+				return []match.MatchProvider{failing, succeeding}
+			},
+			providerMatchRepository: func(t *testing.T) *mocks.ProviderMatchRepository {
+				t.Helper()
+				m := mocks.NewProviderMatchRepository(t)
+				m.On("Save", ctx, providerMatchSaved).Return(&models.ProviderMatch{ID: providerMatchID}, nil).Once()
+				return m
+			},
+			taskClient: func(t *testing.T) *mocks.TaskClient {
+				t.Helper()
+				m := mocks.NewTaskClient(t)
+				m.On("EnsureProviderResultCheckScheduled", ctx, providerMatchID, uint(1), startsAt.Add(pollingFirstAttemptDelay)).Return(&clientTask, nil).Once()
+				return m
+			},
+			checkResultTaskRepository: func(t *testing.T) *mocks.CheckResultTaskRepository {
+				t.Helper()
+				m := mocks.NewCheckResultTaskRepository(t)
+				m.On("Save", ctx, models.CheckResultTask{
+					ProviderMatchID: &providerMatchID,
+					Name:            createdTaskName,
+					AttemptNumber:   1,
+					ExecuteAt:       clientTask.ExecuteAt,
+				}).Return(&models.CheckResultTask{}, nil).Once()
+				return m
+			},
+			result: matchID,
+		},
+		{
+			name:  "it returns an error when no provider can find a match",
+			input: createMatchRequest,
+			aliasRepository: func(t *testing.T) *mocks.AliasRepository {
+				t.Helper()
+				m := mocks.NewAliasRepository(t)
+				m.On("Find", ctx, aliasHomeName).Return(&aliasHome, nil).Once()
+				m.On("Find", ctx, aliasAwayName).Return(&aliasAway, nil).Once()
+				return m
+			},
+			matchRepository: func(t *testing.T) *mocks.MatchRepository {
+				t.Helper()
+				m := mocks.NewMatchRepository(t)
+				savedMatch := testutils.FakeMatch(func(r *models.Match) {
+					r.ID = matchID
+					r.HomeTeamID = aliasHome.TeamID
+					r.AwayTeamID = aliasAway.TeamID
+					r.StartsAt = startsAt.UTC()
+					r.ResultStatus = models.NotScheduled
+				})
+				m.On("One", ctx, models.Match{
+					HomeTeamID: aliasHome.TeamID,
+					AwayTeamID: aliasAway.TeamID,
+					StartsAt:   startsAt.UTC(),
+				}).Return(nil, models.NewResourceNotFoundError(errors.New("not found"))).Once()
+				m.On("Save", ctx, (*uint)(nil), models.Match{
+					HomeTeamID:   aliasHome.TeamID,
+					AwayTeamID:   aliasAway.TeamID,
+					StartsAt:     startsAt.UTC(),
+					ResultStatus: models.NotScheduled,
+				}).Return(&savedMatch, nil).Once()
 				return m
 			},
 			providerTeamRepository: func(t *testing.T) *mocks.ProviderTeamRepository {
@@ -409,14 +389,119 @@ func TestMatchService_Create(t *testing.T) {
 				m.On("FindByTeamAndProvider", ctx, aliasAway.TeamID, "fotmob").Return(&providerTeamAway, nil).Once()
 				return m
 			},
-			resultProvider: func(t *testing.T) *mocks.ResultProvider {
+			matchProviders: func(t *testing.T) []match.MatchProvider {
 				t.Helper()
-				m := mocks.NewResultProvider(t)
-				m.On("GetMatches", ctx, startsAt.UTC()).Return([]models.ProviderAPIMatch{providerAPIMatch}, nil).Once()
-				m.On("Name").Return("fotmob").Once()
+				finder := mocks.NewMatchProvider(t)
+				finder.On("Name").Return("fotmob").Once()
+				finder.On("FindMatch", ctx, providerTeamHomeID, providerTeamAwayID, startsAt.UTC()).Return(nil, errUnexpected).Once()
+				return []match.MatchProvider{finder}
+			},
+			expectedErr: fmt.Errorf("fotmob: failed to find match: %w", errUnexpected),
+		},
+		{
+			name:  "it returns an error when provider api result doesn't contain expected match",
+			input: createMatchRequest,
+			aliasRepository: func(t *testing.T) *mocks.AliasRepository {
+				t.Helper()
+				m := mocks.NewAliasRepository(t)
+				m.On("Find", ctx, aliasHomeName).Return(&aliasHome, nil).Once()
+				m.On("Find", ctx, aliasAwayName).Return(&aliasAway, nil).Once()
 				return m
 			},
-			expectedErr: fmt.Errorf("failed to save match with team ids %d and %d starting at %s: %w", aliasHome.TeamID, aliasAway.TeamID, startsAt.UTC(), errUnexpected),
+			matchRepository: func(t *testing.T) *mocks.MatchRepository {
+				t.Helper()
+				m := mocks.NewMatchRepository(t)
+				savedMatch := testutils.FakeMatch(func(r *models.Match) {
+					r.ID = matchID
+					r.HomeTeamID = aliasHome.TeamID
+					r.AwayTeamID = aliasAway.TeamID
+					r.StartsAt = startsAt.UTC()
+					r.ResultStatus = models.NotScheduled
+				})
+				m.On("One", ctx, models.Match{
+					HomeTeamID: aliasHome.TeamID,
+					AwayTeamID: aliasAway.TeamID,
+					StartsAt:   startsAt.UTC(),
+				}).Return(nil, models.NewResourceNotFoundError(errors.New("not found"))).Once()
+				m.On("Save", ctx, (*uint)(nil), models.Match{
+					HomeTeamID:   aliasHome.TeamID,
+					AwayTeamID:   aliasAway.TeamID,
+					StartsAt:     startsAt.UTC(),
+					ResultStatus: models.NotScheduled,
+				}).Return(&savedMatch, nil).Once()
+				return m
+			},
+			providerTeamRepository: func(t *testing.T) *mocks.ProviderTeamRepository {
+				t.Helper()
+				m := mocks.NewProviderTeamRepository(t)
+				m.On("FindByTeamAndProvider", ctx, aliasHome.TeamID, "fotmob").Return(&providerTeamHome, nil).Once()
+				m.On("FindByTeamAndProvider", ctx, aliasAway.TeamID, "fotmob").Return(&providerTeamAway, nil).Once()
+				return m
+			},
+			matchProviders: func(t *testing.T) []match.MatchProvider {
+				t.Helper()
+				finder := mocks.NewMatchProvider(t)
+				finder.On("Name").Return("fotmob").Once()
+				finder.On("FindMatch", ctx, providerTeamHomeID, providerTeamAwayID, startsAt.UTC()).Return(nil, errors.New("match not found")).Once()
+				return []match.MatchProvider{finder}
+			},
+			expectedErr: fmt.Errorf("fotmob: failed to find match: %w", errors.New("match not found")),
+		},
+		{
+			name:  "it returns an error when provider api match has unexpected status",
+			input: createMatchRequest,
+			aliasRepository: func(t *testing.T) *mocks.AliasRepository {
+				t.Helper()
+				m := mocks.NewAliasRepository(t)
+				m.On("Find", ctx, aliasHomeName).Return(&aliasHome, nil).Once()
+				m.On("Find", ctx, aliasAwayName).Return(&aliasAway, nil).Once()
+				return m
+			},
+			matchRepository: func(t *testing.T) *mocks.MatchRepository {
+				t.Helper()
+				m := mocks.NewMatchRepository(t)
+				savedMatch := testutils.FakeMatch(func(r *models.Match) {
+					r.ID = matchID
+					r.HomeTeamID = aliasHome.TeamID
+					r.AwayTeamID = aliasAway.TeamID
+					r.StartsAt = startsAt.UTC()
+					r.ResultStatus = models.NotScheduled
+				})
+				m.On("One", ctx, models.Match{
+					HomeTeamID: aliasHome.TeamID,
+					AwayTeamID: aliasAway.TeamID,
+					StartsAt:   startsAt.UTC(),
+				}).Return(nil, models.NewResourceNotFoundError(errors.New("not found"))).Once()
+				m.On("Save", ctx, (*uint)(nil), models.Match{
+					HomeTeamID:   aliasHome.TeamID,
+					AwayTeamID:   aliasAway.TeamID,
+					StartsAt:     startsAt.UTC(),
+					ResultStatus: models.NotScheduled,
+				}).Return(&savedMatch, nil).Once()
+				return m
+			},
+			providerTeamRepository: func(t *testing.T) *mocks.ProviderTeamRepository {
+				t.Helper()
+				m := mocks.NewProviderTeamRepository(t)
+				m.On("FindByTeamAndProvider", ctx, aliasHome.TeamID, "fotmob").Return(&providerTeamHome, nil).Once()
+				m.On("FindByTeamAndProvider", ctx, aliasAway.TeamID, "fotmob").Return(&providerTeamAway, nil).Once()
+				return m
+			},
+			matchProviders: func(t *testing.T) []match.MatchProvider {
+				t.Helper()
+				finder := mocks.NewMatchProvider(t)
+				finder.On("Name").Return("fotmob").Once()
+				unexpectedStatusMatch := testutils.FakeProviderAPIMatch(func(r *models.ProviderAPIMatch) {
+					r.ID = providerAPIMatchID
+					r.Time = startsAt.UTC()
+					r.HomeID = providerTeamHomeID
+					r.AwayID = providerTeamAwayID
+					r.Status = models.StatusMatchUnknown
+				})
+				finder.On("FindMatch", ctx, providerTeamHomeID, providerTeamAwayID, startsAt.UTC()).Return(&unexpectedStatusMatch, nil).Once()
+				return []match.MatchProvider{finder}
+			},
+			expectedErr: fmt.Errorf("fotmob: result check scheduling is not allowed, provider match status is %s", models.StatusMatchUnknown),
 		},
 		{
 			name:  "it returns an error when provider match saving fails",
@@ -442,7 +527,7 @@ func TestMatchService_Create(t *testing.T) {
 					HomeTeamID: aliasHome.TeamID,
 					AwayTeamID: aliasAway.TeamID,
 					StartsAt:   startsAt.UTC(),
-				}).Return(nil, fmt.Errorf("match not found: %w", models.NewResourceNotFoundError(errors.New("not found")))).Once()
+				}).Return(nil, models.NewResourceNotFoundError(errors.New("not found"))).Once()
 				m.On("Save", ctx, (*uint)(nil), models.Match{
 					HomeTeamID:   aliasHome.TeamID,
 					AwayTeamID:   aliasAway.TeamID,
@@ -458,12 +543,12 @@ func TestMatchService_Create(t *testing.T) {
 				m.On("FindByTeamAndProvider", ctx, aliasAway.TeamID, "fotmob").Return(&providerTeamAway, nil).Once()
 				return m
 			},
-			resultProvider: func(t *testing.T) *mocks.ResultProvider {
+			matchProviders: func(t *testing.T) []match.MatchProvider {
 				t.Helper()
-				m := mocks.NewResultProvider(t)
-				m.On("GetMatches", ctx, startsAt.UTC()).Return([]models.ProviderAPIMatch{providerAPIMatch}, nil).Once()
-				m.On("Name").Return("fotmob").Once()
-				return m
+				finder := mocks.NewMatchProvider(t)
+				finder.On("Name").Return("fotmob").Once()
+				finder.On("FindMatch", ctx, providerTeamHomeID, providerTeamAwayID, startsAt.UTC()).Return(&providerAPIMatch, nil).Once()
+				return []match.MatchProvider{finder}
 			},
 			providerMatchRepository: func(t *testing.T) *mocks.ProviderMatchRepository {
 				t.Helper()
@@ -471,7 +556,7 @@ func TestMatchService_Create(t *testing.T) {
 				m.On("Save", ctx, providerMatchSaved).Return(nil, errUnexpected).Once()
 				return m
 			},
-			expectedErr: fmt.Errorf("failed to save provider match with id %d and match id %d: %w", providerAPIMatchID, matchID, errUnexpected),
+			expectedErr: fmt.Errorf("fotmob: failed to save provider match with id %d and match id %d: %w", providerAPIMatchID, matchID, errUnexpected),
 		},
 		{
 			name:  "it returns an error when task scheduling results in unexpected error",
@@ -497,7 +582,7 @@ func TestMatchService_Create(t *testing.T) {
 					HomeTeamID: aliasHome.TeamID,
 					AwayTeamID: aliasAway.TeamID,
 					StartsAt:   startsAt.UTC(),
-				}).Return(nil, fmt.Errorf("match not found: %w", models.NewResourceNotFoundError(errors.New("not found")))).Once()
+				}).Return(nil, models.NewResourceNotFoundError(errors.New("not found"))).Once()
 				m.On("Save", ctx, (*uint)(nil), models.Match{
 					HomeTeamID:   aliasHome.TeamID,
 					AwayTeamID:   aliasAway.TeamID,
@@ -513,12 +598,12 @@ func TestMatchService_Create(t *testing.T) {
 				m.On("FindByTeamAndProvider", ctx, aliasAway.TeamID, "fotmob").Return(&providerTeamAway, nil).Once()
 				return m
 			},
-			resultProvider: func(t *testing.T) *mocks.ResultProvider {
+			matchProviders: func(t *testing.T) []match.MatchProvider {
 				t.Helper()
-				m := mocks.NewResultProvider(t)
-				m.On("GetMatches", ctx, startsAt.UTC()).Return([]models.ProviderAPIMatch{providerAPIMatch}, nil).Once()
-				m.On("Name").Return("fotmob").Once()
-				return m
+				finder := mocks.NewMatchProvider(t)
+				finder.On("Name").Return("fotmob").Once()
+				finder.On("FindMatch", ctx, providerTeamHomeID, providerTeamAwayID, startsAt.UTC()).Return(&providerAPIMatch, nil).Once()
+				return []match.MatchProvider{finder}
 			},
 			providerMatchRepository: func(t *testing.T) *mocks.ProviderMatchRepository {
 				t.Helper()
@@ -532,7 +617,7 @@ func TestMatchService_Create(t *testing.T) {
 				m.On("EnsureProviderResultCheckScheduled", ctx, providerMatchID, uint(1), startsAt.Add(pollingFirstAttemptDelay)).Return(nil, errUnexpected).Once()
 				return m
 			},
-			expectedErr: fmt.Errorf("failed to schedule result check task: %w", errUnexpected),
+			expectedErr: fmt.Errorf("fotmob: failed to schedule result check task: %w", errUnexpected),
 		},
 		{
 			name:  "it returns an error when check result task saving fails",
@@ -558,7 +643,7 @@ func TestMatchService_Create(t *testing.T) {
 					HomeTeamID: aliasHome.TeamID,
 					AwayTeamID: aliasAway.TeamID,
 					StartsAt:   startsAt.UTC(),
-				}).Return(nil, fmt.Errorf("match not found: %w", models.NewResourceNotFoundError(errors.New("not found")))).Once()
+				}).Return(nil, models.NewResourceNotFoundError(errors.New("not found"))).Once()
 				m.On("Save", ctx, (*uint)(nil), models.Match{
 					HomeTeamID:   aliasHome.TeamID,
 					AwayTeamID:   aliasAway.TeamID,
@@ -574,12 +659,12 @@ func TestMatchService_Create(t *testing.T) {
 				m.On("FindByTeamAndProvider", ctx, aliasAway.TeamID, "fotmob").Return(&providerTeamAway, nil).Once()
 				return m
 			},
-			resultProvider: func(t *testing.T) *mocks.ResultProvider {
+			matchProviders: func(t *testing.T) []match.MatchProvider {
 				t.Helper()
-				m := mocks.NewResultProvider(t)
-				m.On("GetMatches", ctx, startsAt.UTC()).Return([]models.ProviderAPIMatch{providerAPIMatch}, nil).Once()
-				m.On("Name").Return("fotmob").Once()
-				return m
+				finder := mocks.NewMatchProvider(t)
+				finder.On("Name").Return("fotmob").Once()
+				finder.On("FindMatch", ctx, providerTeamHomeID, providerTeamAwayID, startsAt.UTC()).Return(&providerAPIMatch, nil).Once()
+				return []match.MatchProvider{finder}
 			},
 			providerMatchRepository: func(t *testing.T) *mocks.ProviderMatchRepository {
 				t.Helper()
@@ -604,7 +689,7 @@ func TestMatchService_Create(t *testing.T) {
 				}).Return(nil, errUnexpected).Once()
 				return m
 			},
-			expectedErr: fmt.Errorf("failed to save result-check task: %w", errUnexpected),
+			expectedErr: fmt.Errorf("fotmob: failed to save result-check task: %w", errUnexpected),
 		},
 		{
 			name:  "it returns an error when match update fails",
@@ -630,7 +715,7 @@ func TestMatchService_Create(t *testing.T) {
 					HomeTeamID: aliasHome.TeamID,
 					AwayTeamID: aliasAway.TeamID,
 					StartsAt:   startsAt.UTC(),
-				}).Return(nil, fmt.Errorf("match not found: %w", models.NewResourceNotFoundError(errors.New("not found")))).Once()
+				}).Return(nil, models.NewResourceNotFoundError(errors.New("not found"))).Once()
 				m.On("Save", ctx, (*uint)(nil), models.Match{
 					HomeTeamID:   aliasHome.TeamID,
 					AwayTeamID:   aliasAway.TeamID,
@@ -647,12 +732,12 @@ func TestMatchService_Create(t *testing.T) {
 				m.On("FindByTeamAndProvider", ctx, aliasAway.TeamID, "fotmob").Return(&providerTeamAway, nil).Once()
 				return m
 			},
-			resultProvider: func(t *testing.T) *mocks.ResultProvider {
+			matchProviders: func(t *testing.T) []match.MatchProvider {
 				t.Helper()
-				m := mocks.NewResultProvider(t)
-				m.On("GetMatches", ctx, startsAt.UTC()).Return([]models.ProviderAPIMatch{providerAPIMatch}, nil).Once()
-				m.On("Name").Return("fotmob").Once()
-				return m
+				finder := mocks.NewMatchProvider(t)
+				finder.On("Name").Return("fotmob").Once()
+				finder.On("FindMatch", ctx, providerTeamHomeID, providerTeamAwayID, startsAt.UTC()).Return(&providerAPIMatch, nil).Once()
+				return []match.MatchProvider{finder}
 			},
 			providerMatchRepository: func(t *testing.T) *mocks.ProviderMatchRepository {
 				t.Helper()
@@ -709,7 +794,7 @@ func TestMatchService_Create(t *testing.T) {
 					HomeTeamID: aliasHome.TeamID,
 					AwayTeamID: aliasAway.TeamID,
 					StartsAt:   requestStartsAt.UTC(),
-				}).Return(nil, fmt.Errorf("match not found: %w", models.NewResourceNotFoundError(errors.New("not found")))).Once()
+				}).Return(nil, models.NewResourceNotFoundError(errors.New("not found"))).Once()
 				m.On("Save", ctx, (*uint)(nil), models.Match{
 					HomeTeamID:   aliasHome.TeamID,
 					AwayTeamID:   aliasAway.TeamID,
@@ -726,12 +811,12 @@ func TestMatchService_Create(t *testing.T) {
 				m.On("FindByTeamAndProvider", ctx, aliasAway.TeamID, "fotmob").Return(&providerTeamAway, nil).Once()
 				return m
 			},
-			resultProvider: func(t *testing.T) *mocks.ResultProvider {
+			matchProviders: func(t *testing.T) []match.MatchProvider {
 				t.Helper()
-				m := mocks.NewResultProvider(t)
-				m.On("GetMatches", ctx, requestStartsAt.UTC()).Return([]models.ProviderAPIMatch{providerAPIMatch, testutils.FakeProviderAPIMatch()}, nil).Once()
-				m.On("Name").Return("fotmob").Once()
-				return m
+				finder := mocks.NewMatchProvider(t)
+				finder.On("Name").Return("fotmob").Once()
+				finder.On("FindMatch", ctx, providerTeamHomeID, providerTeamAwayID, requestStartsAt.UTC()).Return(&providerAPIMatch, nil).Once()
+				return []match.MatchProvider{finder}
 			},
 			providerMatchRepository: func(t *testing.T) *mocks.ProviderMatchRepository {
 				t.Helper()
@@ -788,7 +873,7 @@ func TestMatchService_Create(t *testing.T) {
 					HomeTeamID: aliasHome.TeamID,
 					AwayTeamID: aliasAway.TeamID,
 					StartsAt:   requestStartsAtEarlier.UTC(),
-				}).Return(nil, fmt.Errorf("match not found: %w", models.NewResourceNotFoundError(errors.New("not found")))).Once()
+				}).Return(nil, models.NewResourceNotFoundError(errors.New("not found"))).Once()
 				m.On("Save", ctx, (*uint)(nil), models.Match{
 					HomeTeamID:   aliasHome.TeamID,
 					AwayTeamID:   aliasAway.TeamID,
@@ -805,12 +890,12 @@ func TestMatchService_Create(t *testing.T) {
 				m.On("FindByTeamAndProvider", ctx, aliasAway.TeamID, "fotmob").Return(&providerTeamAway, nil).Once()
 				return m
 			},
-			resultProvider: func(t *testing.T) *mocks.ResultProvider {
+			matchProviders: func(t *testing.T) []match.MatchProvider {
 				t.Helper()
-				m := mocks.NewResultProvider(t)
-				m.On("GetMatches", ctx, requestStartsAtEarlier.UTC()).Return([]models.ProviderAPIMatch{providerAPIMatch, testutils.FakeProviderAPIMatch()}, nil).Once()
-				m.On("Name").Return("fotmob").Once()
-				return m
+				finder := mocks.NewMatchProvider(t)
+				finder.On("Name").Return("fotmob").Once()
+				finder.On("FindMatch", ctx, providerTeamHomeID, providerTeamAwayID, requestStartsAtEarlier.UTC()).Return(&providerAPIMatch, nil).Once()
+				return []match.MatchProvider{finder}
 			},
 			providerMatchRepository: func(t *testing.T) *mocks.ProviderMatchRepository {
 				t.Helper()
@@ -856,11 +941,9 @@ func TestMatchService_Create(t *testing.T) {
 				providerTeamRepository = tt.providerTeamRepository(t)
 			}
 
-			var resultProvider *mocks.ResultProvider
-			var providers []match.ResultProvider
-			if tt.resultProvider != nil {
-				resultProvider = tt.resultProvider(t)
-				providers = []match.ResultProvider{resultProvider}
+			var matchProviders []match.MatchProvider
+			if tt.matchProviders != nil {
+				matchProviders = tt.matchProviders(t)
 			}
 
 			var providerMatchRepository *mocks.ProviderMatchRepository
@@ -891,7 +974,7 @@ func TestMatchService_Create(t *testing.T) {
 				providerTeamRepository,
 				providerMatchRepository,
 				checkResultTaskRepository,
-				providers,
+				matchProviders,
 				taskClient,
 				logger,
 			)

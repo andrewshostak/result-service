@@ -41,7 +41,7 @@ func SetupTeamWithRelations(t *testing.T, db *sqlx.DB, alias string, providerTea
 func CreateProviderTeam(t *testing.T, db *sqlx.DB, teamID uint, providerTeamID string) {
 	t.Helper()
 
-	_, err := db.Exec("INSERT INTO provider_teams (team_id, provider, provider_team_id) VALUES ($1, 'fotmob', $2)", teamID, providerTeamID)
+	_, err := db.Exec("INSERT INTO provider_teams (team_id, provider, provider_team_id) VALUES ($1, 'fotmob_scraping', $2)", teamID, providerTeamID)
 	require.NoError(t, err)
 }
 

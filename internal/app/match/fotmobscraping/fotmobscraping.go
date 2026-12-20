@@ -2,14 +2,12 @@ package fotmobscraping
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
+	"github.com/andrewshostak/result-service/internal/app/match"
 	"github.com/andrewshostak/result-service/internal/app/models"
 )
-
-var ErrMatchNotFound = errors.New("match not found")
 
 const dateLayout = "2006-01-02"
 
@@ -49,7 +47,7 @@ func (s *Service) FindMatch(ctx context.Context, homeProviderTeamID, awayProvide
 	}
 
 	if len(candidates) == 0 {
-		return nil, ErrMatchNotFound
+		return nil, match.ErrMatchNotFound
 	}
 
 	nearest := candidates[0]
@@ -75,5 +73,5 @@ func (s *Service) GetMatch(ctx context.Context, providerMatchID, homeProviderTea
 		}
 	}
 
-	return nil, ErrMatchNotFound
+	return nil, match.ErrMatchNotFound
 }

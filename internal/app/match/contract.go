@@ -2,11 +2,14 @@ package match
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/andrewshostak/result-service/internal/app/models"
 	"github.com/rs/zerolog"
 )
+
+var ErrMatchNotFound = errors.New("match not found")
 
 type AliasRepository interface {
 	Find(ctx context.Context, alias string) (*models.Alias, error)
@@ -37,8 +40,9 @@ type SubscriptionRepository interface {
 	Update(ctx context.Context, id uint, subscription models.Subscription) error
 }
 
-type ResultProvider interface {
-	GetMatches(ctx context.Context, date time.Time) ([]models.ProviderAPIMatch, error)
+type MatchProvider interface {
+	FindMatch(ctx context.Context, homeProviderTeamID, awayProviderTeamID string, startsAt time.Time) (*models.ProviderAPIMatch, error)
+	GetMatch(ctx context.Context, providerMatchID, homeProviderTeamID string, startsAt time.Time) (*models.ProviderAPIMatch, error)
 	Name() string
 }
 

@@ -8,9 +8,10 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"time"
 
-	"github.com/andrewshostak/result-service/internal/adapters/http/client/fotmob"
+	"github.com/andrewshostak/result-service/internal/adapters/http/client/fotmobscraping"
 	"github.com/andrewshostak/result-service/internal/adapters/http/server/handler"
 	"github.com/andrewshostak/result-service/internal/adapters/repository"
 	"github.com/andrewshostak/result-service/internal/app/models"
@@ -141,11 +142,11 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_ProviderAPIReturnsE
 		pm.Status = string(models.StatusMatchNotStarted)
 	}))
 
-	queryParams := map[string][]string{"date": {match.StartsAt.Format(fotmob.DateFormat)}, "timezone": {"UTC"}}
-	s.mockFotmobSignatureIngredients()
-	testutils.MockHTTPRequest(s.T(), s.smockerAdminURL, "/api/data/matches",
+	homeProviderTeamID := strconv.Itoa(int(teamSeeds[0].ProviderTeamID))
+	path := fmt.Sprintf("/en-GB/teams/%s/fixtures/x", homeProviderTeamID)
+
+	testutils.MockHTTPRequest(s.T(), s.smockerAdminURL, path,
 		testutils.WithStatusCode(http.StatusInternalServerError),
-		testutils.WithQueryParams(queryParams),
 		testutils.WithRequestHeaders(http.Header{"User-Agent": {"golang-app"}}),
 		testutils.WithResponseBody(`internal server error`),
 	)
@@ -175,7 +176,7 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_ProviderAPIReturnsE
 	var response handler.ErrorResponse
 	err = json.Unmarshal(body, &response)
 	s.Require().NoError(err)
-	s.Equal(fmt.Sprintf("failed to get matches from provider api for match %d (provider match %d): failed to get matches from provider fotmob: failed to fetch matches by date: failed to get matches by date, status code 500", match.ID, providerMatch.ID), response.Error)
+	s.Equal(fmt.Sprintf("failed to get match from provider api for match %d (provider match %d): failed to get team fixtures: failed to fetch team fixtures page: failed to get page %s, status code 500", match.ID, providerMatch.ID, path), response.Error)
 	s.Equal(string(models.CodeInternalServerError), response.Code)
 
 	matches := testutils.ListMatches(s.T(), s.db)
@@ -208,12 +209,12 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_ProviderAPIReturnsI
 		pm.Status = string(models.StatusMatchNotStarted)
 	}))
 
-	queryParams := map[string][]string{"date": {match.StartsAt.Format(fotmob.DateFormat)}, "timezone": {"UTC"}}
-	s.mockFotmobSignatureIngredients()
-	testutils.MockHTTPRequest(s.T(), s.smockerAdminURL, "/api/data/matches",
+	homeProviderTeamID := strconv.Itoa(int(teamSeeds[0].ProviderTeamID))
+	path := fmt.Sprintf("/en-GB/teams/%s/fixtures/x", homeProviderTeamID)
+
+	testutils.MockHTTPRequest(s.T(), s.smockerAdminURL, path,
 		testutils.WithRequestHeaders(http.Header{"User-Agent": {"golang-app"}}),
-		testutils.WithQueryParams(queryParams),
-		testutils.WithResponseBody(`!@#!@#`),
+		testutils.WithResponseBody(`<html><body><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps": !@#!@#}}</script></body></html>`),
 	)
 
 	requestPayload := handler.TriggerProviderResultCheckRequest{ProviderMatchID: providerMatch.ID}
@@ -241,7 +242,7 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_ProviderAPIReturnsI
 	var response handler.ErrorResponse
 	err = json.Unmarshal(body, &response)
 	s.Require().NoError(err)
-	s.Equal(fmt.Sprintf("failed to get matches from provider api for match %d (provider match %d): failed to get matches from provider fotmob: failed to fetch matches by date: failed to decode get matches by date response body: invalid character '!' looking for beginning of value", match.ID, providerMatch.ID), response.Error)
+	s.Equal(fmt.Sprintf("failed to get match from provider api for match %d (provider match %d): failed to get team fixtures: failed to fetch team fixtures page: failed to decode __NEXT_DATA__ on page %s: invalid character '!' looking for beginning of value", match.ID, providerMatch.ID, path), response.Error)
 	s.Equal(string(models.CodeInternalServerError), response.Code)
 
 	matches := testutils.ListMatches(s.T(), s.db)
@@ -274,12 +275,11 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_MatchNotFoundInProv
 		pm.Status = string(models.StatusMatchNotStarted)
 	}))
 
-	queryParams := map[string][]string{"date": {match.StartsAt.Format(fotmob.DateFormat)}, "timezone": {"UTC"}}
-	s.mockFotmobSignatureIngredients()
-	testutils.MockHTTPRequest(s.T(), s.smockerAdminURL, "/api/data/matches",
+	homeProviderTeamID := strconv.Itoa(int(teamSeeds[0].ProviderTeamID))
+
+	testutils.MockHTTPRequest(s.T(), s.smockerAdminURL, fmt.Sprintf("/en-GB/teams/%s/fixtures/x", homeProviderTeamID),
 		testutils.WithRequestHeaders(http.Header{"User-Agent": {"golang-app"}}),
-		testutils.WithQueryParams(queryParams),
-		testutils.WithResponseBody(`{"leagues": [{"matches": []}]}`),
+		testutils.WithResponseBody(testutils.FakeTeamFixturesHTML(homeProviderTeamID, []fotmobscraping.Fixture{})),
 	)
 
 	requestPayload := handler.TriggerProviderResultCheckRequest{ProviderMatchID: providerMatch.ID}
@@ -319,7 +319,7 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_MatchNotFoundInProv
 		{
 			ID:              providerMatch.ID,
 			MatchID:         match.ID,
-			Provider:        "fotmob",
+			Provider:        "fotmob_scraping",
 			ProviderMatchID: providerMatch.ProviderMatchID,
 			StartsAt:        providerMatch.StartsAt,
 			HomeScore:       providerMatch.HomeScore,
@@ -350,21 +350,22 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_MatchFoundWithUnexp
 		pm.Status = string(models.StatusMatchNotStarted)
 	}))
 
-	matchesResponse := testutils.FakeMatchesResponse()
-	matchesResponse.Leagues[0].Matches[0].ID = providerMatchID
-	matchesResponse.Leagues[0].Matches[0].Home.ID = int(teamSeeds[0].ProviderTeamID)
-	matchesResponse.Leagues[0].Matches[0].Away.ID = int(teamSeeds[1].ProviderTeamID)
-	matchesResponse.Leagues[0].Matches[0].StatusID = 11111
-	matchesResponse.Leagues[0].Matches[0].Status.UTCTime = match.StartsAt.UTC().Format(time.RFC3339)
-	jsonResponse, err := json.Marshal(matchesResponse)
-	s.Require().NoError(err)
+	fixture := testutils.FakeFixture(func(f *fotmobscraping.Fixture) {
+		f.ID = providerMatchID
+		f.Home.ID = int(teamSeeds[0].ProviderTeamID)
+		f.Away.ID = int(teamSeeds[1].ProviderTeamID)
+		f.Status = fotmobscraping.Status{
+			UTCTime:   match.StartsAt.UTC().Format(time.RFC3339),
+			Cancelled: true,
+			Reason:    &fotmobscraping.Reason{Short: "Canc.", ShortKey: "cancelled_short", Long: "Cancelled", LongKey: "cancelled"},
+		}
+	})
 
-	queryParams := map[string][]string{"date": {match.StartsAt.Format(fotmob.DateFormat)}, "timezone": {"UTC"}}
-	s.mockFotmobSignatureIngredients()
-	testutils.MockHTTPRequest(s.T(), s.smockerAdminURL, "/api/data/matches",
+	homeProviderTeamID := strconv.Itoa(int(teamSeeds[0].ProviderTeamID))
+
+	testutils.MockHTTPRequest(s.T(), s.smockerAdminURL, fmt.Sprintf("/en-GB/teams/%s/fixtures/x", homeProviderTeamID),
 		testutils.WithRequestHeaders(http.Header{"User-Agent": {"golang-app"}}),
-		testutils.WithQueryParams(queryParams),
-		testutils.WithResponseBody(string(jsonResponse)),
+		testutils.WithResponseBody(testutils.FakeTeamFixturesHTML(homeProviderTeamID, []fotmobscraping.Fixture{fixture})),
 	)
 
 	requestPayload := handler.TriggerProviderResultCheckRequest{ProviderMatchID: providerMatch.ID}
@@ -400,17 +401,17 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_MatchFoundWithUnexp
 	}, matches)
 
 	providerMatches := testutils.ListProviderMatches(s.T(), s.db)
-	providerStatus := "11111"
+	providerStatus := "Canc."
 	s.Equal([]repository.ProviderMatch{
 		{
 			ID:              providerMatch.ID,
 			MatchID:         match.ID,
-			Provider:        "fotmob",
+			Provider:        "fotmob_scraping",
 			ProviderMatchID: fmt.Sprintf("%d", providerMatchID),
 			StartsAt:        match.StartsAt.Truncate(time.Second),
-			HomeScore:       matchesResponse.Leagues[0].Matches[0].Home.Score,
-			AwayScore:       matchesResponse.Leagues[0].Matches[0].Away.Score,
-			Status:          string(models.StatusMatchUnknown),
+			HomeScore:       fixture.Home.Score,
+			AwayScore:       fixture.Away.Score,
+			Status:          string(models.StatusMatchCancelled),
 			ProviderStatus:  &providerStatus,
 			CreatedAt:       providerMatch.CreatedAt,
 			UpdatedAt:       providerMatches[0].UpdatedAt,
@@ -448,21 +449,21 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_MatchNotFinished() 
 		ExecuteAt:       match.StartsAt.Add(115 * time.Minute),
 	})
 
-	matchesResponse := testutils.FakeMatchesResponse()
-	matchesResponse.Leagues[0].Matches[0].ID = providerMatchID
-	matchesResponse.Leagues[0].Matches[0].Home.ID = int(teamSeeds[0].ProviderTeamID)
-	matchesResponse.Leagues[0].Matches[0].Away.ID = int(teamSeeds[1].ProviderTeamID)
-	matchesResponse.Leagues[0].Matches[0].StatusID = 3 // live 2nd half
-	matchesResponse.Leagues[0].Matches[0].Status.UTCTime = match.StartsAt.UTC().Format(time.RFC3339)
-	jsonResponse, err := json.Marshal(matchesResponse)
-	s.Require().NoError(err)
+	fixture := testutils.FakeFixture(func(f *fotmobscraping.Fixture) {
+		f.ID = providerMatchID
+		f.Home.ID = int(teamSeeds[0].ProviderTeamID)
+		f.Away.ID = int(teamSeeds[1].ProviderTeamID)
+		f.Status = fotmobscraping.Status{
+			UTCTime: match.StartsAt.UTC().Format(time.RFC3339),
+			Started: true,
+		}
+	})
 
-	queryParams := map[string][]string{"date": {match.StartsAt.Format(fotmob.DateFormat)}, "timezone": {"UTC"}}
-	s.mockFotmobSignatureIngredients()
-	testutils.MockHTTPRequest(s.T(), s.smockerAdminURL, "/api/data/matches",
+	homeProviderTeamID := strconv.Itoa(int(teamSeeds[0].ProviderTeamID))
+
+	testutils.MockHTTPRequest(s.T(), s.smockerAdminURL, fmt.Sprintf("/en-GB/teams/%s/fixtures/x", homeProviderTeamID),
 		testutils.WithRequestHeaders(http.Header{"User-Agent": {"golang-app"}}),
-		testutils.WithQueryParams(queryParams),
-		testutils.WithResponseBody(string(jsonResponse)),
+		testutils.WithResponseBody(testutils.FakeTeamFixturesHTML(homeProviderTeamID, []fotmobscraping.Fixture{fixture})),
 	)
 
 	requestPayload := handler.TriggerProviderResultCheckRequest{ProviderMatchID: providerMatch.ID}
@@ -498,7 +499,6 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_MatchNotFinished() 
 	}, matches)
 
 	providerMatches := testutils.ListProviderMatches(s.T(), s.db)
-	providerStatus := "3"
 
 	checkResultTasks := testutils.ListCheckResultTasks(s.T(), s.db)
 	s.Equal([]repository.CheckResultTask{
@@ -517,13 +517,13 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_MatchNotFinished() 
 		{
 			ID:              providerMatch.ID,
 			MatchID:         match.ID,
-			Provider:        "fotmob",
+			Provider:        "fotmob_scraping",
 			ProviderMatchID: fmt.Sprintf("%d", providerMatchID),
 			StartsAt:        match.StartsAt.Truncate(time.Second),
-			HomeScore:       matchesResponse.Leagues[0].Matches[0].Home.Score,
-			AwayScore:       matchesResponse.Leagues[0].Matches[0].Away.Score,
+			HomeScore:       fixture.Home.Score,
+			AwayScore:       fixture.Away.Score,
 			Status:          string(models.StatusMatchInProgress),
-			ProviderStatus:  &providerStatus,
+			ProviderStatus:  nil,
 			CreatedAt:       providerMatch.CreatedAt,
 			UpdatedAt:       providerMatches[0].UpdatedAt,
 		},
@@ -555,21 +555,21 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_MatchNotFinishedAnd
 		sub.Key = encryptSubscriptionKey(s.T(), gofakeit.UUID())
 	}))
 
-	matchesResponse := testutils.FakeMatchesResponse()
-	matchesResponse.Leagues[0].Matches[0].ID = providerMatchID
-	matchesResponse.Leagues[0].Matches[0].Home.ID = int(teamSeeds[0].ProviderTeamID)
-	matchesResponse.Leagues[0].Matches[0].Away.ID = int(teamSeeds[1].ProviderTeamID)
-	matchesResponse.Leagues[0].Matches[0].StatusID = 3 // live 2nd half
-	matchesResponse.Leagues[0].Matches[0].Status.UTCTime = match.StartsAt.UTC().Format(time.RFC3339)
-	jsonResponse, err := json.Marshal(matchesResponse)
-	s.Require().NoError(err)
+	fixture := testutils.FakeFixture(func(f *fotmobscraping.Fixture) {
+		f.ID = providerMatchID
+		f.Home.ID = int(teamSeeds[0].ProviderTeamID)
+		f.Away.ID = int(teamSeeds[1].ProviderTeamID)
+		f.Status = fotmobscraping.Status{
+			UTCTime: match.StartsAt.UTC().Format(time.RFC3339),
+			Started: true,
+		}
+	})
 
-	queryParams := map[string][]string{"date": {match.StartsAt.Format(fotmob.DateFormat)}, "timezone": {"UTC"}}
-	s.mockFotmobSignatureIngredients()
-	testutils.MockHTTPRequest(s.T(), s.smockerAdminURL, "/api/data/matches",
+	homeProviderTeamID := strconv.Itoa(int(teamSeeds[0].ProviderTeamID))
+
+	testutils.MockHTTPRequest(s.T(), s.smockerAdminURL, fmt.Sprintf("/en-GB/teams/%s/fixtures/x", homeProviderTeamID),
 		testutils.WithRequestHeaders(http.Header{"User-Agent": {"golang-app"}}),
-		testutils.WithQueryParams(queryParams),
-		testutils.WithResponseBody(string(jsonResponse)),
+		testutils.WithResponseBody(testutils.FakeTeamFixturesHTML(homeProviderTeamID, []fotmobscraping.Fixture{fixture})),
 	)
 
 	requestPayload := handler.TriggerProviderResultCheckRequest{ProviderMatchID: providerMatch.ID}
@@ -614,18 +614,17 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_MatchNotFinishedAnd
 	}, matches)
 
 	providerMatches := testutils.ListProviderMatches(s.T(), s.db)
-	providerStatus := "3"
 	s.Equal([]repository.ProviderMatch{
 		{
 			ID:              providerMatch.ID,
 			MatchID:         match.ID,
-			Provider:        "fotmob",
+			Provider:        "fotmob_scraping",
 			ProviderMatchID: fmt.Sprintf("%d", providerMatchID),
 			StartsAt:        match.StartsAt.Truncate(time.Second),
-			HomeScore:       matchesResponse.Leagues[0].Matches[0].Home.Score,
-			AwayScore:       matchesResponse.Leagues[0].Matches[0].Away.Score,
+			HomeScore:       fixture.Home.Score,
+			AwayScore:       fixture.Away.Score,
 			Status:          string(models.StatusMatchInProgress),
-			ProviderStatus:  &providerStatus,
+			ProviderStatus:  nil,
 			CreatedAt:       providerMatch.CreatedAt,
 			UpdatedAt:       providerMatches[0].UpdatedAt,
 		},
@@ -662,21 +661,23 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_MatchFinished() {
 		ExecuteAt:       match.StartsAt.Add(115 * time.Minute),
 	})
 
-	matchesResponse := testutils.FakeMatchesResponse()
-	matchesResponse.Leagues[0].Matches[0].ID = providerMatchID
-	matchesResponse.Leagues[0].Matches[0].Home.ID = int(teamSeeds[0].ProviderTeamID)
-	matchesResponse.Leagues[0].Matches[0].Away.ID = int(teamSeeds[1].ProviderTeamID)
-	matchesResponse.Leagues[0].Matches[0].StatusID = 6
-	matchesResponse.Leagues[0].Matches[0].Status.UTCTime = match.StartsAt.UTC().Format(time.RFC3339)
-	jsonResponse, err := json.Marshal(matchesResponse)
-	s.Require().NoError(err)
+	fixture := testutils.FakeFixture(func(f *fotmobscraping.Fixture) {
+		f.ID = providerMatchID
+		f.Home.ID = int(teamSeeds[0].ProviderTeamID)
+		f.Away.ID = int(teamSeeds[1].ProviderTeamID)
+		f.Status = fotmobscraping.Status{
+			UTCTime:  match.StartsAt.UTC().Format(time.RFC3339),
+			Started:  true,
+			Finished: true,
+			Reason:   &fotmobscraping.Reason{Short: "FT", ShortKey: "fulltime_short", Long: "Full-Time", LongKey: "finished"},
+		}
+	})
 
-	queryParams := map[string][]string{"date": {match.StartsAt.Format(fotmob.DateFormat)}, "timezone": {"UTC"}}
-	s.mockFotmobSignatureIngredients()
-	testutils.MockHTTPRequest(s.T(), s.smockerAdminURL, "/api/data/matches",
+	homeProviderTeamID := strconv.Itoa(int(teamSeeds[0].ProviderTeamID))
+
+	testutils.MockHTTPRequest(s.T(), s.smockerAdminURL, fmt.Sprintf("/en-GB/teams/%s/fixtures/x", homeProviderTeamID),
 		testutils.WithRequestHeaders(http.Header{"User-Agent": {"golang-app"}}),
-		testutils.WithQueryParams(queryParams),
-		testutils.WithResponseBody(string(jsonResponse)),
+		testutils.WithResponseBody(testutils.FakeTeamFixturesHTML(homeProviderTeamID, []fotmobscraping.Fixture{fixture})),
 	)
 
 	requestPayload := handler.TriggerProviderResultCheckRequest{ProviderMatchID: providerMatch.ID}
@@ -706,8 +707,8 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_MatchFinished() {
 			AwayTeamID:   match.AwayTeamID,
 			StartsAt:     match.StartsAt,
 			ResultStatus: string(models.Received),
-			HomeScore:    &matchesResponse.Leagues[0].Matches[0].Home.Score,
-			AwayScore:    &matchesResponse.Leagues[0].Matches[0].Away.Score,
+			HomeScore:    &fixture.Home.Score,
+			AwayScore:    &fixture.Away.Score,
 			CreatedAt:    match.CreatedAt,
 			UpdatedAt:    matches[0].UpdatedAt,
 		},
@@ -727,16 +728,16 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_MatchFinished() {
 	}, checkResultTasks)
 
 	providerMatches := testutils.ListProviderMatches(s.T(), s.db)
-	providerStatus := "6"
+	providerStatus := "FT"
 	s.Equal([]repository.ProviderMatch{
 		{
 			ID:              providerMatch.ID,
 			MatchID:         match.ID,
-			Provider:        "fotmob",
+			Provider:        "fotmob_scraping",
 			ProviderMatchID: fmt.Sprintf("%d", providerMatchID),
 			StartsAt:        match.StartsAt.Truncate(time.Second),
-			HomeScore:       matchesResponse.Leagues[0].Matches[0].Home.Score,
-			AwayScore:       matchesResponse.Leagues[0].Matches[0].Away.Score,
+			HomeScore:       fixture.Home.Score,
+			AwayScore:       fixture.Away.Score,
 			Status:          string(models.StatusMatchFinished),
 			ProviderStatus:  &providerStatus,
 			CreatedAt:       providerMatch.CreatedAt,

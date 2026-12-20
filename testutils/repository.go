@@ -47,7 +47,7 @@ func FakeRepositoryProviderMatch(options ...Option[repository.ProviderMatch]) re
 	providerMatch := repository.ProviderMatch{
 		ID:              uint(gofakeit.Uint8()),
 		MatchID:         uint(gofakeit.Uint8()),
-		Provider:        "fotmob",
+		Provider:        "fotmob_scraping",
 		ProviderMatchID: fmt.Sprintf("%d", gofakeit.Uint32()),
 		StartsAt:        gofakeit.Date(),
 		HomeScore:       gofakeit.IntRange(0, 9),
