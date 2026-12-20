@@ -15,6 +15,7 @@ update-mocks:
 	mockery --name=TaskClient --dir internal/app/match --output internal/app/match/mocks --case snake
 	mockery --name=Logger --dir internal/app/match --output internal/app/match/mocks --case snake
 	mockery --name=TeamFixturesGetter --dir internal/app/match/fotmobscraping --output internal/app/match/fotmobscraping/mocks --case snake
+	mockery --name=MatchesGetter --dir internal/app/match/fotmob --output internal/app/match/fotmob/mocks --case snake
 	mockery --name=HTTPManager --dir internal/adapters/http/client/fotmob --output internal/adapters/http/client/fotmob/mocks --case snake
 	mockery --name=SignatureProvider --dir internal/adapters/http/client/fotmob --output internal/adapters/http/client/fotmob/mocks --case snake
 	mockery --name=HTTPManager --dir internal/adapters/http/client/fotmobscraping --output internal/adapters/http/client/fotmobscraping/mocks --case snake
