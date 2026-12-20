@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"time"
 
 	"github.com/andrewshostak/result-service/config"
 	"github.com/andrewshostak/result-service/internal/app/models"
@@ -70,7 +71,10 @@ func (c *Client) fetchPageProps(ctx context.Context, path string) (json.RawMessa
 
 	req.Header.Set("User-Agent", "golang-app")
 
+	// TODO: temporary, remove once we have enough data on request duration in prod.
+	start := time.Now()
 	res, err := c.httpClient.Do(req)
+	c.logger.Info().Str("path", path).Dur("duration", time.Since(start)).Msg("sent request to get page")
 	if err != nil {
 		return nil, fmt.Errorf("failed to send request to get page %s: %w", path, err)
 	}
