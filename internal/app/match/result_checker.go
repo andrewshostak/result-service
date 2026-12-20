@@ -13,10 +13,11 @@ import (
 type ResultCheckerService struct {
 	config                    config.ResultCheck
 	matchRepository           MatchRepository
+	providerTeamRepository    ProviderTeamRepository
 	providerMatchRepository   ProviderMatchRepository
 	subscriptionRepository    SubscriptionRepository
 	checkResultTaskRepository CheckResultTaskRepository
-	providers                 []ResultProvider
+	matchProviders            []MatchProvider
 	taskClient                TaskClient
 	logger                    Logger
 }
@@ -24,21 +25,23 @@ type ResultCheckerService struct {
 func NewResultCheckerService(
 	config config.ResultCheck,
 	matchRepository MatchRepository,
+	providerTeamRepository ProviderTeamRepository,
 	providerMatchRepository ProviderMatchRepository,
 	subscriptionRepository SubscriptionRepository,
 	checkResultTaskRepository CheckResultTaskRepository,
 	taskClient TaskClient,
-	providers []ResultProvider,
+	matchProviders []MatchProvider,
 	logger Logger,
 ) *ResultCheckerService {
 	return &ResultCheckerService{
 		config:                    config,
 		matchRepository:           matchRepository,
+		providerTeamRepository:    providerTeamRepository,
 		providerMatchRepository:   providerMatchRepository,
 		subscriptionRepository:    subscriptionRepository,
 		checkResultTaskRepository: checkResultTaskRepository,
 		taskClient:                taskClient,
-		providers:                 providers,
+		matchProviders:            matchProviders,
 		logger:                    logger,
 	}
 }
@@ -59,19 +62,18 @@ func (s *ResultCheckerService) CheckProviderMatchResult(ctx context.Context, pro
 		return nil
 	}
 
-	matches, err := s.getMatchesFromProvider(ctx, providerMatch.Provider, providerMatch.StartsAt)
+	providerAPIMatch, err := s.getProviderMatch(ctx, *providerMatch, match.HomeTeamID)
 	if err != nil {
+		if errors.Is(err, ErrMatchNotFound) {
+			s.logger.Info().Uint("match_id", match.ID).Str("provider", providerMatch.Provider).Msgf("provider match with id %s is not found", providerMatch.ProviderMatchID)
+			return s.handleNotFoundProviderMatch(ctx, *match, *providerMatch)
+		}
+
 		if _, errUpdate := s.matchRepository.Update(ctx, match.ID, models.Match{ResultStatus: models.APIError}); errUpdate != nil {
 			s.logger.Error().Uint("match_id", match.ID).Err(errUpdate).Msg("failed to update match status to api_error")
 		}
 
-		return fmt.Errorf("failed to get matches from provider api for match %d (provider match %d): %w", match.ID, providerMatchID, err)
-	}
-
-	providerAPIMatch := s.findProviderAPIMatch(*providerMatch, matches)
-	if providerAPIMatch == nil {
-		s.logger.Info().Uint("match_id", match.ID).Str("provider", providerMatch.Provider).Msgf("provider match with id %s is not found", providerMatch.ProviderMatchID)
-		return s.handleNotFoundProviderMatch(ctx, *match, *providerMatch)
+		return fmt.Errorf("failed to get match from provider api for match %d (provider match %d): %w", match.ID, providerMatchID, err)
 	}
 
 	if _, err := s.providerMatchRepository.Save(ctx, providerAPIMatch.ToProviderMatch(match.ID, providerMatch.Provider)); err != nil {
@@ -91,14 +93,28 @@ func (s *ResultCheckerService) CheckProviderMatchResult(ctx context.Context, pro
 	}
 }
 
-func (s *ResultCheckerService) findProviderAPIMatch(providerMatch models.ProviderMatch, apiMatches []models.ProviderAPIMatch) *models.ProviderAPIMatch {
-	for _, apiMatch := range apiMatches {
-		if fmt.Sprintf("%d", apiMatch.ID) == providerMatch.ProviderMatchID {
-			return &apiMatch
+func (s *ResultCheckerService) getProviderMatch(ctx context.Context, providerMatch models.ProviderMatch, homeTeamID uint) (*models.ProviderAPIMatch, error) {
+	provider, err := s.findMatchProvider(providerMatch.Provider)
+	if err != nil {
+		return nil, err
+	}
+
+	providerTeam, err := s.providerTeamRepository.FindByTeamAndProvider(ctx, homeTeamID, providerMatch.Provider)
+	if err != nil {
+		return nil, fmt.Errorf("provider team for home team id %d not found: %w", homeTeamID, err)
+	}
+
+	return provider.GetMatch(ctx, providerMatch.ProviderMatchID, providerTeam.ProviderTeamID, providerMatch.StartsAt)
+}
+
+func (s *ResultCheckerService) findMatchProvider(providerName string) (MatchProvider, error) {
+	for _, provider := range s.matchProviders {
+		if provider.Name() == providerName {
+			return provider, nil
 		}
 	}
 
-	return nil
+	return nil, fmt.Errorf("no registered provider named %s", providerName)
 }
 
 // TODO: update provider match as well
@@ -163,21 +179,6 @@ func (s *ResultCheckerService) handleNotFoundMatch(ctx context.Context, provider
 
 func (s *ResultCheckerService) canCheckResult(match *models.Match) bool {
 	return match != nil && (match.ResultStatus == models.Scheduled || match.ResultStatus == models.APIError || match.ResultStatus == models.SchedulingError)
-}
-
-func (s *ResultCheckerService) getMatchesFromProvider(ctx context.Context, providerName string, startsAt time.Time) ([]models.ProviderAPIMatch, error) {
-	for _, provider := range s.providers {
-		if provider.Name() == providerName {
-			matches, err := provider.GetMatches(ctx, startsAt)
-			if err != nil {
-				return nil, fmt.Errorf("failed to get matches from provider %s: %w", providerName, err)
-			}
-
-			return matches, nil
-		}
-	}
-
-	return nil, fmt.Errorf("no registered provider named %s", providerName)
 }
 
 func (s *ResultCheckerService) handleInPlayProviderMatch(ctx context.Context, match models.Match, providerMatch models.ProviderMatch, providerStartsAt time.Time) error {

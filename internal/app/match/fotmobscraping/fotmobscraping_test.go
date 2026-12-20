@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andrewshostak/result-service/internal/app/match"
 	"github.com/andrewshostak/result-service/internal/app/match/fotmobscraping"
 	"github.com/andrewshostak/result-service/internal/app/match/fotmobscraping/mocks"
 	"github.com/andrewshostak/result-service/internal/app/models"
@@ -80,7 +81,7 @@ func TestService_FindMatch(t *testing.T) {
 				m.On("GetTeamFixtures", ctx, homeProviderTeamID).Return([]models.ProviderAPIMatch{swapped}, nil).Once()
 				return m
 			},
-			expectedError: fotmobscraping.ErrMatchNotFound,
+			expectedError: match.ErrMatchNotFound,
 		},
 		{
 			name: "it picks the closest candidate in time when none matches the exact date",
@@ -100,7 +101,7 @@ func TestService_FindMatch(t *testing.T) {
 				m.On("GetTeamFixtures", ctx, homeProviderTeamID).Return([]models.ProviderAPIMatch{wrongOpponent}, nil).Once()
 				return m
 			},
-			expectedError: fotmobscraping.ErrMatchNotFound,
+			expectedError: match.ErrMatchNotFound,
 		},
 		{
 			name: "it returns ErrMatchNotFound when every fixture against that opponent is finished or cancelled",
@@ -110,7 +111,7 @@ func TestService_FindMatch(t *testing.T) {
 				m.On("GetTeamFixtures", ctx, homeProviderTeamID).Return(allSettled, nil).Once()
 				return m
 			},
-			expectedError: fotmobscraping.ErrMatchNotFound,
+			expectedError: match.ErrMatchNotFound,
 		},
 		{
 			name: "it returns a wrapped error when the client fails",
@@ -148,7 +149,7 @@ func TestService_GetMatch(t *testing.T) {
 	homeProviderTeamID := "100"
 
 	other := testutils.FakeProviderAPIMatch(func(m *models.ProviderAPIMatch) { m.ID = 6099335 })
-	match := testutils.FakeProviderAPIMatch(func(m *models.ProviderAPIMatch) { m.ID = 5795571 })
+	theMatch := testutils.FakeProviderAPIMatch(func(m *models.ProviderAPIMatch) { m.ID = 5795571 })
 
 	tests := []struct {
 		name            string
@@ -163,10 +164,10 @@ func TestService_GetMatch(t *testing.T) {
 			client: func(t *testing.T) *mocks.TeamFixturesGetter {
 				t.Helper()
 				m := mocks.NewTeamFixturesGetter(t)
-				m.On("GetTeamFixtures", ctx, homeProviderTeamID).Return([]models.ProviderAPIMatch{other, match}, nil).Once()
+				m.On("GetTeamFixtures", ctx, homeProviderTeamID).Return([]models.ProviderAPIMatch{other, theMatch}, nil).Once()
 				return m
 			},
-			result: &match,
+			result: &theMatch,
 		},
 		{
 			name:            "it returns ErrMatchNotFound when no fixture matches the provider match id",
@@ -177,7 +178,7 @@ func TestService_GetMatch(t *testing.T) {
 				m.On("GetTeamFixtures", ctx, homeProviderTeamID).Return([]models.ProviderAPIMatch{other}, nil).Once()
 				return m
 			},
-			expectedError: fotmobscraping.ErrMatchNotFound,
+			expectedError: match.ErrMatchNotFound,
 		},
 		{
 			name:            "it returns a wrapped error when the client fails",

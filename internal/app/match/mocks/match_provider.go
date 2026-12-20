@@ -47,6 +47,36 @@ func (_m *MatchProvider) FindMatch(ctx context.Context, homeProviderTeamID strin
 	return r0, r1
 }
 
+// GetMatch provides a mock function with given fields: ctx, providerMatchID, homeProviderTeamID, startsAt
+func (_m *MatchProvider) GetMatch(ctx context.Context, providerMatchID string, homeProviderTeamID string, startsAt time.Time) (*models.ProviderAPIMatch, error) {
+	ret := _m.Called(ctx, providerMatchID, homeProviderTeamID, startsAt)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetMatch")
+	}
+
+	var r0 *models.ProviderAPIMatch
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, time.Time) (*models.ProviderAPIMatch, error)); ok {
+		return rf(ctx, providerMatchID, homeProviderTeamID, startsAt)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, time.Time) *models.ProviderAPIMatch); ok {
+		r0 = rf(ctx, providerMatchID, homeProviderTeamID, startsAt)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*models.ProviderAPIMatch)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string, string, time.Time) error); ok {
+		r1 = rf(ctx, providerMatchID, homeProviderTeamID, startsAt)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
 // Name provides a mock function with no fields
 func (_m *MatchProvider) Name() string {
 	ret := _m.Called()

@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/andrewshostak/result-service/config"
-	fotmobapi "github.com/andrewshostak/result-service/internal/adapters/http/client/fotmob"
 	fotmobscrapingapi "github.com/andrewshostak/result-service/internal/adapters/http/client/fotmobscraping"
 	"github.com/andrewshostak/result-service/internal/adapters/http/client/notifier"
 	"github.com/andrewshostak/result-service/internal/adapters/http/client/task"
@@ -17,7 +16,6 @@ import (
 	"github.com/andrewshostak/result-service/internal/adapters/repository"
 	"github.com/andrewshostak/result-service/internal/app/alias"
 	"github.com/andrewshostak/result-service/internal/app/match"
-	fotmobmatch "github.com/andrewshostak/result-service/internal/app/match/fotmob"
 	fotmobscrapingmatch "github.com/andrewshostak/result-service/internal/app/match/fotmobscraping"
 	"github.com/andrewshostak/result-service/internal/app/subscription"
 	"github.com/andrewshostak/result-service/internal/infra/cloudtasks"
@@ -68,8 +66,6 @@ func startServer(_ *cobra.Command, _ []string) {
 		googleTokenValidator = googleauth.NewNoopValidator()
 	}
 
-	signatureProvider := fotmobapi.NewSignatureProvider(&httpClient, logger, cfg.Fotmob)
-	fotmobClient := fotmobapi.NewFotmobClient(&httpClient, logger, cfg.Fotmob, signatureProvider)
 	fotmobScrapingClient := fotmobscrapingapi.NewClient(&httpClient, logger, cfg.Fotmob)
 	notifierClient := notifier.NewNotifierClient(&httpClient, logger)
 	taskClient := task.NewClient(cfg.GoogleCloud, cloudTasksClient)
@@ -81,10 +77,10 @@ func startServer(_ *cobra.Command, _ []string) {
 	subscriptionRepository := repository.NewSubscriptionRepository(db, cipher)
 	checkResultTaskRepository := repository.NewCheckResultTaskRepository(db)
 
-	providers := []match.ResultProvider{fotmobClient}
+	// Only one provider for now: with several, concurrent writes to Match's shared result status can race
+	// (see docs/match_result_reconciliation.md) - don't add a second one before that's addressed.
 	matchProviders := []match.MatchProvider{
 		fotmobscrapingmatch.NewService(fotmobScrapingClient),
-		fotmobmatch.NewService(fotmobClient),
 	}
 
 	matchService := match.NewMatchService(
@@ -103,11 +99,12 @@ func startServer(_ *cobra.Command, _ []string) {
 	resultCheckerService := match.NewResultCheckerService(
 		cfg.Result,
 		matchRepository,
+		providerTeamRepository,
 		providerMatchRepository,
 		subscriptionRepository,
 		checkResultTaskRepository,
 		taskClient,
-		providers,
+		matchProviders,
 		logger,
 	)
 	subscriberNotifierService := subscription.NewSubscriberNotifierService(subscriptionRepository, matchRepository, notifierClient, logger)

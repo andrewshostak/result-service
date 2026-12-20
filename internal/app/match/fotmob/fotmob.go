@@ -2,14 +2,12 @@ package fotmob
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
+	"github.com/andrewshostak/result-service/internal/app/match"
 	"github.com/andrewshostak/result-service/internal/app/models"
 )
-
-var ErrMatchNotFound = errors.New("match not found")
 
 type Service struct {
 	client MatchesGetter
@@ -30,13 +28,13 @@ func (s *Service) FindMatch(ctx context.Context, homeProviderTeamID, awayProvide
 		return nil, fmt.Errorf("failed to get matches: %w", err)
 	}
 
-	for _, match := range matches {
-		if match.HomeID == homeProviderTeamID && match.AwayID == awayProviderTeamID {
-			return &match, nil
+	for _, m := range matches {
+		if m.HomeID == homeProviderTeamID && m.AwayID == awayProviderTeamID {
+			return &m, nil
 		}
 	}
 
-	return nil, ErrMatchNotFound
+	return nil, match.ErrMatchNotFound
 }
 
 // GetMatch fetches matches on startsAt's date and returns the one matching providerMatchID.
@@ -46,11 +44,11 @@ func (s *Service) GetMatch(ctx context.Context, providerMatchID, homeProviderTea
 		return nil, fmt.Errorf("failed to get matches: %w", err)
 	}
 
-	for _, match := range matches {
-		if fmt.Sprintf("%d", match.ID) == providerMatchID {
-			return &match, nil
+	for _, m := range matches {
+		if fmt.Sprintf("%d", m.ID) == providerMatchID {
+			return &m, nil
 		}
 	}
 
-	return nil, ErrMatchNotFound
+	return nil, match.ErrMatchNotFound
 }

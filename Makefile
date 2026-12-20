@@ -10,7 +10,6 @@ update-mocks:
 	mockery --name=ProviderTeamRepository --dir internal/app/match --output internal/app/match/mocks --case snake
 	mockery --name=ProviderMatchRepository --dir internal/app/match --output internal/app/match/mocks --case snake
 	mockery --name=CheckResultTaskRepository --dir internal/app/match --output internal/app/match/mocks --case snake
-	mockery --name=ResultProvider --dir internal/app/match --output internal/app/match/mocks --case snake
 	mockery --name=MatchProvider --dir internal/app/match --output internal/app/match/mocks --case snake
 	mockery --name=SubscriptionRepository --dir internal/app/match --output internal/app/match/mocks --case snake
 	mockery --name=TaskClient --dir internal/app/match --output internal/app/match/mocks --case snake
