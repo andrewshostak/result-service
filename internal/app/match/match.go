@@ -17,7 +17,7 @@ type MatchService struct {
 	providerTeamRepository    ProviderTeamRepository
 	providerMatchRepository   ProviderMatchRepository
 	checkResultTaskRepository CheckResultTaskRepository
-	providers                 []ResultProvider
+	matchProviders            []MatchProvider
 	taskClient                TaskClient
 	logger                    Logger
 }
@@ -29,7 +29,7 @@ func NewMatchService(
 	providerTeamRepository ProviderTeamRepository,
 	providerMatchRepository ProviderMatchRepository,
 	checkResultTaskRepository CheckResultTaskRepository,
-	providers []ResultProvider,
+	matchProviders []MatchProvider,
 	taskClient TaskClient,
 	logger Logger,
 ) *MatchService {
@@ -40,7 +40,7 @@ func NewMatchService(
 		providerTeamRepository:    providerTeamRepository,
 		providerMatchRepository:   providerMatchRepository,
 		checkResultTaskRepository: checkResultTaskRepository,
-		providers:                 providers,
+		matchProviders:            matchProviders,
 		taskClient:                taskClient,
 		logger:                    logger,
 	}
@@ -76,30 +76,6 @@ func (s *MatchService) Create(ctx context.Context, request models.CreateMatchReq
 		}
 	}
 
-	providerTeamHome, err := s.providerTeamRepository.FindByTeamAndProvider(ctx, aliasHome.TeamID, fotmobProvider)
-	if err != nil {
-		return 0, fmt.Errorf("provider team for home team id %d not found: %w", aliasHome.TeamID, err)
-	}
-
-	providerTeamAway, err := s.providerTeamRepository.FindByTeamAndProvider(ctx, aliasAway.TeamID, fotmobProvider)
-	if err != nil {
-		return 0, fmt.Errorf("provider team for away team id %d not found: %w", aliasAway.TeamID, err)
-	}
-
-	providersMatches, err := s.getMatchesFromProviders(ctx, request.StartsAt)
-	if err != nil {
-		return 0, fmt.Errorf("failed to get matches from provider api: %w", err)
-	}
-
-	providerAPIMatch, providerName, err := s.findProviderAPIMatch(providerTeamHome.ProviderTeamID, providerTeamAway.ProviderTeamID, providersMatches)
-	if err != nil {
-		return 0, models.NewUnprocessableContentError(errors.New(fmt.Sprintf("provider match with home provider team id %s and away provider team id %s is not found: %s", providerTeamHome.ProviderTeamID, providerTeamAway.ProviderTeamID, err.Error())))
-	}
-
-	if !s.isResultCheckSchedulingAllowed(*providerAPIMatch) {
-		return 0, models.NewUnprocessableContentError(errors.New(fmt.Sprintf("result check scheduling is not allowed for this match, provider match status is %s", providerAPIMatch.Status)))
-	}
-
 	var matchID *uint
 	if match != nil {
 		matchID = &match.ID
@@ -115,28 +91,10 @@ func (s *MatchService) Create(ctx context.Context, request models.CreateMatchReq
 		return 0, fmt.Errorf("failed to save match with team ids %d and %d starting at %s: %w", aliasHome.TeamID, aliasAway.TeamID, request.StartsAt, err)
 	}
 
-	savedProviderMatch, err := s.providerMatchRepository.Save(ctx, providerAPIMatch.ToProviderMatch(match.ID, *providerName))
-	if err != nil {
-		return 0, fmt.Errorf("failed to save provider match with id %d and match id %d: %w", providerAPIMatch.ID, match.ID, err)
+	scheduled, providerErrors := s.scheduleProviderMatches(ctx, *match, aliasHome.TeamID, aliasAway.TeamID, request.StartsAt)
+	if !scheduled {
+		return 0, models.NewUnprocessableContentError(errors.Join(providerErrors...))
 	}
-
-	firstCheckBaseTime := earliestOf(request.StartsAt, providerAPIMatch.Time)
-	task, err := s.taskClient.EnsureProviderResultCheckScheduled(ctx, savedProviderMatch.ID, 1, firstCheckBaseTime.Add(s.config.FirstAttemptDelay))
-	if err != nil {
-		return 0, fmt.Errorf("failed to schedule result check task: %w", err)
-	}
-
-	_, err = s.checkResultTaskRepository.Save(ctx, models.CheckResultTask{
-		ProviderMatchID: &savedProviderMatch.ID,
-		Name:            task.Name,
-		AttemptNumber:   1,
-		ExecuteAt:       task.ExecuteAt,
-	})
-	if err != nil {
-		return 0, fmt.Errorf("failed to save result-check task: %w", err)
-	}
-
-	s.logger.Debug().Uint("match_id", match.ID).Time("execute_at", task.ExecuteAt).Msg("match saved & check result task scheduled")
 
 	_, err = s.matchRepository.Update(ctx, match.ID, models.Match{ResultStatus: models.Scheduled})
 	if err != nil {
@@ -155,37 +113,83 @@ func (s *MatchService) findAlias(ctx context.Context, alias string) (*models.Ali
 	return foundAlias, nil
 }
 
-func (s *MatchService) findProviderAPIMatch(homeProviderTeamID, awayProviderTeamID string, providersMatches map[string][]models.ProviderAPIMatch) (*models.ProviderAPIMatch, *string, error) {
-	for provider, matches := range providersMatches {
-		for _, match := range matches {
-			if match.HomeID == homeProviderTeamID && match.AwayID == awayProviderTeamID {
-				return &match, &provider, nil
-			}
-		}
-	}
+// scheduleProviderMatches lets each provider find and schedule its own match; one provider failing doesn't stop the others.
+func (s *MatchService) scheduleProviderMatches(ctx context.Context, match models.Match, homeTeamID, awayTeamID uint, startsAt time.Time) (bool, []error) {
+	var scheduled bool
+	var providerErrors []error
 
-	return nil, nil, errors.New("match not found")
-}
+	for _, finder := range s.matchProviders {
+		name := finder.Name()
 
-func (s *MatchService) getMatchesFromProviders(ctx context.Context, startsAt time.Time) (map[string][]models.ProviderAPIMatch, error) {
-	var matchesErrors []error
-	matches := make(map[string][]models.ProviderAPIMatch)
-	for _, provider := range s.providers {
-		// parallelize in case of multiple providers
-		providerMatches, err := provider.GetMatches(ctx, startsAt)
+		providerAPIMatch, err := s.findProviderMatch(ctx, finder, name, homeTeamID, awayTeamID, startsAt)
 		if err != nil {
-			matchesErrors = append(matchesErrors, fmt.Errorf("failed to get matches from provider %s: %w", provider.Name(), err))
+			s.logger.Error().Err(err).Str("provider", name).Msg("provider match not scheduled")
+			providerErrors = append(providerErrors, fmt.Errorf("%s: %w", name, err))
 			continue
 		}
 
-		matches[provider.Name()] = providerMatches
+		if !s.isResultCheckSchedulingAllowed(*providerAPIMatch) {
+			err := fmt.Errorf("%s: result check scheduling is not allowed, provider match status is %s", name, providerAPIMatch.Status)
+			s.logger.Error().Err(err).Msg("provider match not scheduled")
+			providerErrors = append(providerErrors, err)
+			continue
+		}
+
+		if err := s.saveProviderMatchAndScheduleCheck(ctx, match, *providerAPIMatch, name, startsAt); err != nil {
+			s.logger.Error().Err(err).Str("provider", name).Msg("provider match not scheduled")
+			providerErrors = append(providerErrors, fmt.Errorf("%s: %w", name, err))
+			continue
+		}
+
+		scheduled = true
 	}
 
-	if len(matches) != 0 {
-		return matches, nil
+	return scheduled, providerErrors
+}
+
+func (s *MatchService) findProviderMatch(ctx context.Context, finder MatchProvider, providerName string, homeTeamID, awayTeamID uint, startsAt time.Time) (*models.ProviderAPIMatch, error) {
+	providerTeamHome, err := s.providerTeamRepository.FindByTeamAndProvider(ctx, homeTeamID, providerName)
+	if err != nil {
+		return nil, fmt.Errorf("provider team for home team id %d not found: %w", homeTeamID, err)
 	}
 
-	return nil, fmt.Errorf("failed to get matches across providers: %w", errors.Join(matchesErrors...))
+	providerTeamAway, err := s.providerTeamRepository.FindByTeamAndProvider(ctx, awayTeamID, providerName)
+	if err != nil {
+		return nil, fmt.Errorf("provider team for away team id %d not found: %w", awayTeamID, err)
+	}
+
+	providerAPIMatch, err := finder.FindMatch(ctx, providerTeamHome.ProviderTeamID, providerTeamAway.ProviderTeamID, startsAt)
+	if err != nil {
+		return nil, fmt.Errorf("failed to find match: %w", err)
+	}
+
+	return providerAPIMatch, nil
+}
+
+func (s *MatchService) saveProviderMatchAndScheduleCheck(ctx context.Context, match models.Match, providerAPIMatch models.ProviderAPIMatch, providerName string, requestStartsAt time.Time) error {
+	savedProviderMatch, err := s.providerMatchRepository.Save(ctx, providerAPIMatch.ToProviderMatch(match.ID, providerName))
+	if err != nil {
+		return fmt.Errorf("failed to save provider match with id %d and match id %d: %w", providerAPIMatch.ID, match.ID, err)
+	}
+
+	firstCheckBaseTime := earliestOf(requestStartsAt, providerAPIMatch.Time)
+	task, err := s.taskClient.EnsureProviderResultCheckScheduled(ctx, savedProviderMatch.ID, 1, firstCheckBaseTime.Add(s.config.FirstAttemptDelay))
+	if err != nil {
+		return fmt.Errorf("failed to schedule result check task: %w", err)
+	}
+
+	if _, err := s.checkResultTaskRepository.Save(ctx, models.CheckResultTask{
+		ProviderMatchID: &savedProviderMatch.ID,
+		Name:            task.Name,
+		AttemptNumber:   1,
+		ExecuteAt:       task.ExecuteAt,
+	}); err != nil {
+		return fmt.Errorf("failed to save result-check task: %w", err)
+	}
+
+	s.logger.Debug().Uint("match_id", match.ID).Str("provider", providerName).Time("execute_at", task.ExecuteAt).Msg("provider match saved & check result task scheduled")
+
+	return nil
 }
 
 func (s *MatchService) isResultCheckSchedulingAllowed(providerAPIMatch models.ProviderAPIMatch) bool {
@@ -200,10 +204,8 @@ func (s *MatchService) isResultCheckNotScheduled(match models.Match) bool {
 	return match.ResultStatus == models.NotScheduled
 }
 
-// earliestOf returns the earlier of two timestamps. The first result-check is scheduled off
-// the earlier of the request-submitted and provider-reported kickoff time: a too-early check is
-// harmless (handleInPlayMatch already retries matches that haven't finished), but a too-late
-// first check is not self-correcting.
+// earliestOf picks the earlier kickoff time to schedule the first check off: too early is
+// harmless (it just retries), too late is not self-correcting.
 func earliestOf(a, b time.Time) time.Time {
 	if a.Before(b) {
 		return a

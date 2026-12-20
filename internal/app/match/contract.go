@@ -42,6 +42,11 @@ type ResultProvider interface {
 	Name() string
 }
 
+type MatchProvider interface {
+	FindMatch(ctx context.Context, homeProviderTeamID, awayProviderTeamID string, startsAt time.Time) (*models.ProviderAPIMatch, error)
+	Name() string
+}
+
 type TaskClient interface {
 	EnsureProviderResultCheckScheduled(ctx context.Context, providerMatchID uint, attempt uint, scheduleAt time.Time) (*models.Task, error)
 	ScheduleSubscriberNotification(ctx context.Context, subscriptionID uint) error

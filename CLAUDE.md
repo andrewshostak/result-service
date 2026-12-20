@@ -30,8 +30,10 @@ are declared together.
 ## Comments
 
 No multi-line comments on functions/methods. Many need no comment at all - a well-named
-function doesn't need one. When a comment is warranted, one line max, and it must explain a
-non-obvious *why* or a tricky detail, never restate *what* the code already says.
+function doesn't need one. When a comment is warranted: one line, two at the absolute most -
+never three or more. If it doesn't fit in two lines, cut it down rather than wrapping to a
+third line. It must explain a non-obvious *why* or a tricky detail, never restate *what* the
+code already says.
 
 ## Test files
 

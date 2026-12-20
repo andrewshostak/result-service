@@ -10,8 +10,6 @@ import (
 	"github.com/andrewshostak/result-service/internal/app/models"
 )
 
-const fotmobProvider = "fotmob"
-
 type ResultCheckerService struct {
 	config                    config.ResultCheck
 	matchRepository           MatchRepository
