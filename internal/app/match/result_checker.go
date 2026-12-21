@@ -80,6 +80,16 @@ func (s *ResultCheckerService) CheckProviderMatchResult(ctx context.Context, pro
 		return fmt.Errorf("failed to save provider match with id %d and match id %d: %w", providerAPIMatch.ID, match.ID, err)
 	}
 
+	// TODO: temporary, remove once we have enough data on observed provider_status/provider_status_details values.
+	event := s.logger.Info().Uint("match_id", match.ID).Uint("provider_match_id", providerMatchID).Str("status", string(providerAPIMatch.Status))
+	if providerAPIMatch.ProviderStatus != nil {
+		event = event.Str("provider_status", *providerAPIMatch.ProviderStatus)
+	}
+	if providerAPIMatch.ProviderStatusDetails != nil {
+		event = event.Str("provider_status_details", *providerAPIMatch.ProviderStatusDetails)
+	}
+	event.Msg("received provider match status")
+
 	switch providerAPIMatch.Status {
 	// TODO: add a case for handling not-started matches
 	case models.StatusMatchInProgress:
@@ -89,7 +99,7 @@ func (s *ResultCheckerService) CheckProviderMatchResult(ctx context.Context, pro
 	// if we receive here any other status - that is not expected, we should cancel the result check.
 	// TODO: fotmob can report not_started/provider_status 25 ("Delayed") mid-match - this cancels the match instead of retrying.
 	default:
-		return s.handleMatchWithUnexpectedStatus(ctx, match.ID, providerAPIMatch.Status, providerAPIMatch.ProviderStatus, providerAPIMatch.ProviderStatusDetails)
+		return s.handleMatchWithUnexpectedStatus(ctx, match.ID, providerAPIMatch.Status)
 	}
 }
 
@@ -118,15 +128,8 @@ func (s *ResultCheckerService) findMatchProvider(providerName string) (MatchProv
 }
 
 // TODO: update provider match as well
-func (s *ResultCheckerService) handleMatchWithUnexpectedStatus(ctx context.Context, matchID uint, providerMatchStatus models.ProviderMatchStatus, providerStatus, providerStatusDetails *string) error {
-	event := s.logger.Error().Uint("match_id", matchID)
-	if providerStatus != nil {
-		event = event.Str("provider_status", *providerStatus)
-	}
-	if providerStatusDetails != nil {
-		event = event.Str("provider_status_details", *providerStatusDetails)
-	}
-	event.Msgf("result check cancelled: provider match status is %s", providerMatchStatus)
+func (s *ResultCheckerService) handleMatchWithUnexpectedStatus(ctx context.Context, matchID uint, providerMatchStatus models.ProviderMatchStatus) error {
+	s.logger.Error().Uint("match_id", matchID).Msgf("result check cancelled: provider match status is %s", providerMatchStatus)
 
 	if _, err := s.matchRepository.Update(ctx, matchID, models.Match{ResultStatus: models.Cancelled}); err != nil {
 		return fmt.Errorf("failed to update result status of match: %w", err)
