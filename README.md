@@ -14,7 +14,7 @@ Feel free to use this service for your needs.
 (Integration with `prognoz` project as an example)
 
 - Football Result Service / `result-service` - This service.
-- External Results API (Fotmob) / `fotmob-api` - The source of the football matches results.
+- Result Provider / `provider` - The source of the football match results.
 - Prognoz API Server / `prognoz-api` - The service that wants to receive the results.
 - Google Cloud Tasks / `cloud-tasks` - The service that schedules tasks to check match results and notify subscribers.
 
@@ -103,7 +103,7 @@ erDiagram
     ProviderMatch ||--|| CheckResultTask : has
 ```
 
-Table names are pluralized. The tables `teams`, `aliases`, `provider-teams` are pre-filled with the data of `fotmob-api`.
+Table names are pluralized. The tables `teams`, `aliases`, `provider-teams` are pre-filled with the data of the provider.
 
 #### Description of possible match `result_status` values:
 
@@ -113,8 +113,8 @@ Table names are pluralized. The tables `teams`, `aliases`, `provider-teams` are 
 | `scheduled`        | Match is created and a task is scheduled. If there was an attempt to get a result but a match was not ended the status `scheduled` remains unchanged. |
 | `scheduling_error` | An attempt to reschedule task was unsuccessful.                                                                                                       |
 | `received`         | Match result is received.                                                                                                                             |
-| `api_error`        | Request to fotmob-api to get match result was unsuccessful.                                                                                           |
-| `cancelled`        | Received a status from fotmob-api indicates that match was canceled. No new task is rescheduled.                                                      |
+| `api_error`        | Request to the provider to get match result was unsuccessful.                                                                                         |
+| `cancelled`        | Received a status from the provider indicates that match was canceled. No new task is rescheduled.                                                    |
 
 #### Description of possible subscription `subscription_status` values:
 
@@ -151,7 +151,7 @@ flowchart TD
 sequenceDiagram
 participant API as prognoz-api
 participant ResultService as result-service
-participant Fotmob as fotmob-api
+participant Provider as provider
 participant CloudTasks as cloud-tasks
 API->>ResultService: Sends a request to create a match
 Activate ResultService
@@ -160,9 +160,8 @@ ResultService->>ResultService: Gets match by team ids and starting time from the
 alt match is found and result status is scheduled
     ResultService-->>API: Returns match response
 end
-ResultService->>+Fotmob: Sends a request with date
-Fotmob-->>-ResultService: Returns all matches for the date
-ResultService->>ResultService: Finds a match in the response by aliases and starting time
+ResultService->>+Provider: Requests match information
+Provider-->>-ResultService: Returns the match
 ResultService->>ResultService: Saves match with status not_scheduled and provider match to the DB
 ResultService->>CloudTasks: Creates a task to check result with schedule-time (starting time + 115 minutes)
 Activate CloudTasks
@@ -197,11 +196,10 @@ Deactivate ResultService
 sequenceDiagram
     participant CloudTasks as cloud-tasks
     participant ResultService as result-service
-    participant Fotmob as fotmob-api
+    participant Provider as provider
     CloudTasks->>+ResultService: Sends a request to check match result
-    ResultService->>+Fotmob: Sends a request with date
-    Fotmob-->>-ResultService: Returns all matches for the date
-    ResultService->>ResultService: Finds a match in the response by id
+    ResultService->>+Provider: Requests match information
+    Provider-->>-ResultService: Returns the match
     ResultService->>ResultService: Updates provider match data
     alt match is not yet ended
         ResultService->>CloudTasks: Creates a new task to check result with backoff
