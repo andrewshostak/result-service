@@ -52,12 +52,10 @@ type ProviderMatch struct {
 type ResultStatus string
 
 const (
-	NotScheduled    ResultStatus = "not_scheduled"
-	Scheduled       ResultStatus = "scheduled"
-	SchedulingError ResultStatus = "scheduling_error"
-	Received        ResultStatus = "received"
-	APIError        ResultStatus = "api_error"
-	Cancelled       ResultStatus = "cancelled"
+	Pending   ResultStatus = "pending"
+	Resolved  ResultStatus = "resolved"
+	Cancelled ResultStatus = "cancelled"
+	Exhausted ResultStatus = "exhausted"
 )
 
 type Match struct {

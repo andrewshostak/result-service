@@ -69,10 +69,6 @@ func (s *ResultCheckerService) CheckProviderMatchResult(ctx context.Context, pro
 			return s.handleNotFoundProviderMatch(ctx, *match, *providerMatch)
 		}
 
-		if _, errUpdate := s.matchRepository.Update(ctx, match.ID, models.Match{ResultStatus: models.APIError}); errUpdate != nil {
-			s.logger.Error().Uint("match_id", match.ID).Err(errUpdate).Msg("failed to update match status to api_error")
-		}
-
 		return fmt.Errorf("failed to get match from provider api for match %d (provider match %d): %w", match.ID, providerMatchID, err)
 	}
 
@@ -99,7 +95,7 @@ func (s *ResultCheckerService) CheckProviderMatchResult(ctx context.Context, pro
 	// if we receive here any other status - that is not expected, we should cancel the result check.
 	// TODO: fotmob can report not_started/provider_status 25 ("Delayed") mid-match - this cancels the match instead of retrying.
 	default:
-		return s.handleMatchWithUnexpectedStatus(ctx, match.ID, providerAPIMatch.Status)
+		return s.handleMatchWithUnexpectedStatus(match.ID, providerAPIMatch.Status)
 	}
 }
 
@@ -128,12 +124,8 @@ func (s *ResultCheckerService) findMatchProvider(providerName string) (MatchProv
 }
 
 // TODO: update provider match as well
-func (s *ResultCheckerService) handleMatchWithUnexpectedStatus(ctx context.Context, matchID uint, providerMatchStatus models.ProviderMatchStatus) error {
+func (s *ResultCheckerService) handleMatchWithUnexpectedStatus(matchID uint, providerMatchStatus models.ProviderMatchStatus) error {
 	s.logger.Error().Uint("match_id", matchID).Msgf("result check cancelled: provider match status is %s", providerMatchStatus)
-
-	if _, err := s.matchRepository.Update(ctx, matchID, models.Match{ResultStatus: models.Cancelled}); err != nil {
-		return fmt.Errorf("failed to update result status of match: %w", err)
-	}
 
 	return nil
 }
@@ -162,7 +154,7 @@ func (s *ResultCheckerService) handleFinishedMatch(ctx context.Context, matchID 
 		}
 	}
 
-	if _, err := s.matchRepository.Update(ctx, matchID, models.Match{ResultStatus: models.Received, HomeScore: &homeScore, AwayScore: &awayScore}); err != nil {
+	if _, err := s.matchRepository.Update(ctx, matchID, models.Match{ResultStatus: models.Resolved, HomeScore: &homeScore, AwayScore: &awayScore}); err != nil {
 		return fmt.Errorf("failed to handle finished match: %w", err)
 	}
 
@@ -181,7 +173,7 @@ func (s *ResultCheckerService) handleNotFoundMatch(ctx context.Context, provider
 }
 
 func (s *ResultCheckerService) canCheckResult(match *models.Match) bool {
-	return match != nil && (match.ResultStatus == models.Scheduled || match.ResultStatus == models.APIError || match.ResultStatus == models.SchedulingError)
+	return match != nil && match.ResultStatus == models.Pending
 }
 
 func (s *ResultCheckerService) handleInPlayProviderMatch(ctx context.Context, match models.Match, providerMatch models.ProviderMatch, providerStartsAt time.Time) error {
@@ -206,8 +198,8 @@ func (s *ResultCheckerService) handleInPlayProviderMatch(ctx context.Context, ma
 	if attemptNumber > s.config.MaxRetries {
 		s.logger.Error().Uint("match_id", match.ID).Msgf("maximum number of attempts %d reached", s.config.MaxRetries)
 
-		if _, errUpdate := s.matchRepository.Update(ctx, match.ID, models.Match{ResultStatus: models.Cancelled}); errUpdate != nil {
-			return fmt.Errorf("failed to update match %d status to cancelled: %w", match.ID, errUpdate)
+		if _, errUpdate := s.matchRepository.Update(ctx, match.ID, models.Match{ResultStatus: models.Exhausted}); errUpdate != nil {
+			return fmt.Errorf("failed to update match %d status to exhausted: %w", match.ID, errUpdate)
 		}
 
 		return nil
@@ -216,10 +208,6 @@ func (s *ResultCheckerService) handleInPlayProviderMatch(ctx context.Context, ma
 	providerMatchID := providerMatch.ID
 	task, err := s.taskClient.EnsureProviderResultCheckScheduled(ctx, providerMatchID, attemptNumber, scheduleAt)
 	if err != nil {
-		if _, errUpdate := s.matchRepository.Update(ctx, match.ID, models.Match{ResultStatus: models.SchedulingError}); errUpdate != nil {
-			s.logger.Error().Uint("match_id", match.ID).Err(errUpdate).Msg("failed to update match status to scheduling_error")
-		}
-
 		return fmt.Errorf("failed to re-schedule result check task for match %d (provider match %d, attempt %d, scheduled at %s): %w", match.ID, providerMatchID, attemptNumber, scheduleAt, err)
 	}
 

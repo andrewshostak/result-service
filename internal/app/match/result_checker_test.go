@@ -44,7 +44,7 @@ func TestResultCheckerService_CheckProviderMatchResult(t *testing.T) {
 	scheduledMatch := testutils.FakeMatch(func(r *models.Match) {
 		r.ID = matchID
 		r.HomeTeamID = homeTeamID
-		r.ResultStatus = models.Scheduled
+		r.ResultStatus = models.Pending
 		r.StartsAt = startsAt
 	})
 
@@ -98,7 +98,7 @@ func TestResultCheckerService_CheckProviderMatchResult(t *testing.T) {
 			expectedErr: fmt.Errorf("failed to get provider match by id: %w", unexpectedErr),
 		},
 		{
-			name:  "success - it doesn't proceed when match status is not scheduled",
+			name:  "success - it doesn't proceed when match status is not pending",
 			input: providerMatchID,
 			providerMatchRepository: func(t *testing.T) *mocks.ProviderMatchRepository {
 				t.Helper()
@@ -109,14 +109,14 @@ func TestResultCheckerService_CheckProviderMatchResult(t *testing.T) {
 			matchRepository: func(t *testing.T) *mocks.MatchRepository {
 				t.Helper()
 				m := mocks.NewMatchRepository(t)
-				notScheduledMatch := scheduledMatch
-				notScheduledMatch.ResultStatus = models.NotScheduled
-				m.On("One", ctx, models.Match{ID: matchID}).Return(&notScheduledMatch, nil).Once()
+				exhaustedMatch := scheduledMatch
+				exhaustedMatch.ResultStatus = models.Exhausted
+				m.On("One", ctx, models.Match{ID: matchID}).Return(&exhaustedMatch, nil).Once()
 				return m
 			},
 		},
 		{
-			name:  "it returns an error when match retrieval from provider api fails and match update fails",
+			name:  "it returns an error when match retrieval from provider api fails",
 			input: providerMatchID,
 			providerMatchRepository: func(t *testing.T) *mocks.ProviderMatchRepository {
 				t.Helper()
@@ -128,40 +128,6 @@ func TestResultCheckerService_CheckProviderMatchResult(t *testing.T) {
 				t.Helper()
 				m := mocks.NewMatchRepository(t)
 				m.On("One", ctx, models.Match{ID: matchID}).Return(&scheduledMatch, nil).Once()
-				m.On("Update", ctx, matchID, models.Match{ResultStatus: models.APIError}).Return(nil, unexpectedErr).Once()
-				return m
-			},
-			providerTeamRepository: func(t *testing.T) *mocks.ProviderTeamRepository {
-				t.Helper()
-				m := mocks.NewProviderTeamRepository(t)
-				m.On("FindByTeamAndProvider", ctx, homeTeamID, "fotmob").Return(&providerTeam, nil).Once()
-				return m
-			},
-			matchProvider: func(t *testing.T) *mocks.MatchProvider {
-				t.Helper()
-				m := mocks.NewMatchProvider(t)
-				m.On("Name").Return("fotmob").Once()
-				m.On("GetMatch", ctx, providerMatch.ProviderMatchID, providerTeamID, startsAt).Return(nil, unexpectedErr).Once()
-				return m
-			},
-			expectedErr: fmt.Errorf("failed to get match from provider api for match %d (provider match %d): %w", matchID, providerMatchID, unexpectedErr),
-		},
-		{
-			name:  "it returns an error when match retrieval from provider api fails and match update succeeds",
-			input: providerMatchID,
-			providerMatchRepository: func(t *testing.T) *mocks.ProviderMatchRepository {
-				t.Helper()
-				m := mocks.NewProviderMatchRepository(t)
-				m.On("FindByID", ctx, providerMatchID).Return(&providerMatch, nil).Once()
-				return m
-			},
-			matchRepository: func(t *testing.T) *mocks.MatchRepository {
-				t.Helper()
-				m := mocks.NewMatchRepository(t)
-				updatedMatch := scheduledMatch
-				updatedMatch.ResultStatus = models.APIError
-				m.On("One", ctx, models.Match{ID: matchID}).Return(&scheduledMatch, nil).Once()
-				m.On("Update", ctx, matchID, models.Match{ResultStatus: models.APIError}).Return(&updatedMatch, nil).Once()
 				return m
 			},
 			providerTeamRepository: func(t *testing.T) *mocks.ProviderTeamRepository {
@@ -192,7 +158,6 @@ func TestResultCheckerService_CheckProviderMatchResult(t *testing.T) {
 				t.Helper()
 				m := mocks.NewMatchRepository(t)
 				m.On("One", ctx, models.Match{ID: matchID}).Return(&scheduledMatch, nil).Once()
-				m.On("Update", ctx, matchID, models.Match{ResultStatus: models.APIError}).Return(&models.Match{}, nil).Once()
 				return m
 			},
 			matchProvider: func(t *testing.T) *mocks.MatchProvider {
@@ -216,7 +181,6 @@ func TestResultCheckerService_CheckProviderMatchResult(t *testing.T) {
 				t.Helper()
 				m := mocks.NewMatchRepository(t)
 				m.On("One", ctx, models.Match{ID: matchID}).Return(&scheduledMatch, nil).Once()
-				m.On("Update", ctx, matchID, models.Match{ResultStatus: models.APIError}).Return(&models.Match{}, nil).Once()
 				return m
 			},
 			providerTeamRepository: func(t *testing.T) *mocks.ProviderTeamRepository {
@@ -359,7 +323,7 @@ func TestResultCheckerService_CheckProviderMatchResult(t *testing.T) {
 			},
 		},
 		{
-			name:  "it returns an error when provider match status is unexpected and update fails",
+			name:  "success - it only logs when provider match status is unexpected",
 			input: providerMatchID,
 			providerMatchRepository: func(t *testing.T) *mocks.ProviderMatchRepository {
 				t.Helper()
@@ -372,39 +336,6 @@ func TestResultCheckerService_CheckProviderMatchResult(t *testing.T) {
 				t.Helper()
 				m := mocks.NewMatchRepository(t)
 				m.On("One", ctx, models.Match{ID: matchID}).Return(&scheduledMatch, nil).Once()
-				m.On("Update", ctx, matchID, models.Match{ResultStatus: models.Cancelled}).Return(nil, unexpectedErr).Once()
-				return m
-			},
-			providerTeamRepository: func(t *testing.T) *mocks.ProviderTeamRepository {
-				t.Helper()
-				m := mocks.NewProviderTeamRepository(t)
-				m.On("FindByTeamAndProvider", ctx, homeTeamID, "fotmob").Return(&providerTeam, nil).Once()
-				return m
-			},
-			matchProvider: func(t *testing.T) *mocks.MatchProvider {
-				t.Helper()
-				m := mocks.NewMatchProvider(t)
-				m.On("Name").Return("fotmob").Once()
-				m.On("GetMatch", ctx, providerMatch.ProviderMatchID, providerTeamID, startsAt).Return(&providerAPIMatchCancelled, nil).Once()
-				return m
-			},
-			expectedErr: fmt.Errorf("failed to update result status of match: %w", unexpectedErr),
-		},
-		{
-			name:  "success - it cancels the match when provider match status is unexpected",
-			input: providerMatchID,
-			providerMatchRepository: func(t *testing.T) *mocks.ProviderMatchRepository {
-				t.Helper()
-				m := mocks.NewProviderMatchRepository(t)
-				m.On("FindByID", ctx, providerMatchID).Return(&providerMatch, nil).Once()
-				m.On("Save", ctx, expectedProviderMatchCancelled).Return(&models.ProviderMatch{}, nil).Once()
-				return m
-			},
-			matchRepository: func(t *testing.T) *mocks.MatchRepository {
-				t.Helper()
-				m := mocks.NewMatchRepository(t)
-				m.On("One", ctx, models.Match{ID: matchID}).Return(&scheduledMatch, nil).Once()
-				m.On("Update", ctx, matchID, models.Match{ResultStatus: models.Cancelled}).Return(&models.Match{}, nil).Once()
 				return m
 			},
 			providerTeamRepository: func(t *testing.T) *mocks.ProviderTeamRepository {
@@ -472,7 +403,7 @@ func TestResultCheckerService_CheckProviderMatchResult(t *testing.T) {
 				t.Helper()
 				m := mocks.NewMatchRepository(t)
 				m.On("One", ctx, models.Match{ID: matchID}).Return(&scheduledMatch, nil).Once()
-				m.On("Update", ctx, matchID, models.Match{ResultStatus: models.Cancelled}).Return(nil, unexpectedErr).Once()
+				m.On("Update", ctx, matchID, models.Match{ResultStatus: models.Exhausted}).Return(nil, unexpectedErr).Once()
 				return m
 			},
 			providerTeamRepository: func(t *testing.T) *mocks.ProviderTeamRepository {
@@ -510,7 +441,7 @@ func TestResultCheckerService_CheckProviderMatchResult(t *testing.T) {
 				t.Helper()
 				m := mocks.NewMatchRepository(t)
 				m.On("One", ctx, models.Match{ID: matchID}).Return(&scheduledMatch, nil).Once()
-				m.On("Update", ctx, matchID, models.Match{ResultStatus: models.Cancelled}).Return(&models.Match{}, nil).Once()
+				m.On("Update", ctx, matchID, models.Match{ResultStatus: models.Exhausted}).Return(&models.Match{}, nil).Once()
 				return m
 			},
 			providerTeamRepository: func(t *testing.T) *mocks.ProviderTeamRepository {
@@ -547,53 +478,6 @@ func TestResultCheckerService_CheckProviderMatchResult(t *testing.T) {
 				t.Helper()
 				m := mocks.NewMatchRepository(t)
 				m.On("One", ctx, models.Match{ID: matchID}).Return(&scheduledMatch, nil).Once()
-				m.On("Update", ctx, matchID, models.Match{ResultStatus: models.SchedulingError}).Return(&models.Match{}, nil).Once()
-				return m
-			},
-			providerTeamRepository: func(t *testing.T) *mocks.ProviderTeamRepository {
-				t.Helper()
-				m := mocks.NewProviderTeamRepository(t)
-				m.On("FindByTeamAndProvider", ctx, homeTeamID, "fotmob").Return(&providerTeam, nil).Once()
-				return m
-			},
-			matchProvider: func(t *testing.T) *mocks.MatchProvider {
-				t.Helper()
-				m := mocks.NewMatchProvider(t)
-				m.On("Name").Return("fotmob").Once()
-				m.On("GetMatch", ctx, providerMatch.ProviderMatchID, providerTeamID, startsAt).Return(&providerAPIMatchInProgress, nil).Once()
-				return m
-			},
-			taskClient: func(t *testing.T) *mocks.TaskClient {
-				t.Helper()
-				m := mocks.NewTaskClient(t)
-				m.On("EnsureProviderResultCheckScheduled", ctx, providerMatchID, checkResultTask.AttemptNumber+1, providerAPIMatchInProgress.Time.Add(pollingFirstAttemptDelay).Add(pollingInterval)).
-					Return(nil, unexpectedErr).
-					Once()
-				return m
-			},
-			checkResultTaskRepository: func(t *testing.T) *mocks.CheckResultTaskRepository {
-				t.Helper()
-				m := mocks.NewCheckResultTaskRepository(t)
-				m.On("FindByProviderMatchID", ctx, providerMatchID).Return(&checkResultTask, nil).Once()
-				return m
-			},
-			expectedErr: fmt.Errorf("failed to re-schedule result check task for match %d (provider match %d, attempt %d, scheduled at %s): %w", matchID, providerMatchID, checkResultTask.AttemptNumber+1, providerAPIMatchInProgress.Time.Add(pollingFirstAttemptDelay).Add(pollingInterval), unexpectedErr),
-		},
-		{
-			name:  "it returns an error when provider match status is in progress and task re-scheduling fails and match status update fails",
-			input: providerMatchID,
-			providerMatchRepository: func(t *testing.T) *mocks.ProviderMatchRepository {
-				t.Helper()
-				m := mocks.NewProviderMatchRepository(t)
-				m.On("FindByID", ctx, providerMatchID).Return(&providerMatch, nil).Once()
-				m.On("Save", ctx, expectedProviderMatchInProgress).Return(&models.ProviderMatch{}, nil).Once()
-				return m
-			},
-			matchRepository: func(t *testing.T) *mocks.MatchRepository {
-				t.Helper()
-				m := mocks.NewMatchRepository(t)
-				m.On("One", ctx, models.Match{ID: matchID}).Return(&scheduledMatch, nil).Once()
-				m.On("Update", ctx, matchID, models.Match{ResultStatus: models.SchedulingError}).Return(nil, unexpectedErr).Once()
 				return m
 			},
 			providerTeamRepository: func(t *testing.T) *mocks.ProviderTeamRepository {
@@ -727,58 +611,6 @@ func TestResultCheckerService_CheckProviderMatchResult(t *testing.T) {
 			},
 		},
 		{
-			name:  "success - it reschedules the task when match status is scheduling_error",
-			input: providerMatchID,
-			providerMatchRepository: func(t *testing.T) *mocks.ProviderMatchRepository {
-				t.Helper()
-				m := mocks.NewProviderMatchRepository(t)
-				m.On("FindByID", ctx, providerMatchID).Return(&providerMatch, nil).Once()
-				m.On("Save", ctx, expectedProviderMatchInProgress).Return(&models.ProviderMatch{}, nil).Once()
-				return m
-			},
-			matchRepository: func(t *testing.T) *mocks.MatchRepository {
-				t.Helper()
-				m := mocks.NewMatchRepository(t)
-				schedulingErrorMatch := scheduledMatch
-				schedulingErrorMatch.ResultStatus = models.SchedulingError
-				m.On("One", ctx, models.Match{ID: matchID}).Return(&schedulingErrorMatch, nil).Once()
-				return m
-			},
-			providerTeamRepository: func(t *testing.T) *mocks.ProviderTeamRepository {
-				t.Helper()
-				m := mocks.NewProviderTeamRepository(t)
-				m.On("FindByTeamAndProvider", ctx, homeTeamID, "fotmob").Return(&providerTeam, nil).Once()
-				return m
-			},
-			matchProvider: func(t *testing.T) *mocks.MatchProvider {
-				t.Helper()
-				m := mocks.NewMatchProvider(t)
-				m.On("Name").Return("fotmob").Once()
-				m.On("GetMatch", ctx, providerMatch.ProviderMatchID, providerTeamID, startsAt).Return(&providerAPIMatchInProgress, nil).Once()
-				return m
-			},
-			taskClient: func(t *testing.T) *mocks.TaskClient {
-				t.Helper()
-				m := mocks.NewTaskClient(t)
-				m.On("EnsureProviderResultCheckScheduled", ctx, providerMatchID, uint(2), providerAPIMatchInProgress.Time.Add(pollingFirstAttemptDelay).Add(pollingInterval)).
-					Return(&clientTask, nil).
-					Once()
-				return m
-			},
-			checkResultTaskRepository: func(t *testing.T) *mocks.CheckResultTaskRepository {
-				t.Helper()
-				m := mocks.NewCheckResultTaskRepository(t)
-				m.On("FindByProviderMatchID", ctx, providerMatchID).Return(&checkResultTask, nil).Once()
-				m.On("Save", ctx, models.CheckResultTask{
-					ProviderMatchID: &providerMatchID,
-					Name:            clientTask.Name,
-					AttemptNumber:   2,
-					ExecuteAt:       clientTask.ExecuteAt,
-				}).Return(&models.CheckResultTask{}, nil).Once()
-				return m
-			},
-		},
-		{
 			name:  "it returns an error when provider match status is finished and subscriptions retrieval fails",
 			input: providerMatchID,
 			providerMatchRepository: func(t *testing.T) *mocks.ProviderMatchRepository {
@@ -829,7 +661,7 @@ func TestResultCheckerService_CheckProviderMatchResult(t *testing.T) {
 				t.Helper()
 				m := mocks.NewMatchRepository(t)
 				m.On("One", ctx, models.Match{ID: matchID}).Return(&scheduledMatch, nil).Once()
-				m.On("Update", ctx, matchID, models.Match{ResultStatus: models.Received, HomeScore: &providerAPIMatchFinished.HomeScore, AwayScore: &providerAPIMatchFinished.AwayScore}).Return(nil, unexpectedErr).Once()
+				m.On("Update", ctx, matchID, models.Match{ResultStatus: models.Resolved, HomeScore: &providerAPIMatchFinished.HomeScore, AwayScore: &providerAPIMatchFinished.AwayScore}).Return(nil, unexpectedErr).Once()
 				return m
 			},
 			providerTeamRepository: func(t *testing.T) *mocks.ProviderTeamRepository {
@@ -942,7 +774,7 @@ func TestResultCheckerService_CheckProviderMatchResult(t *testing.T) {
 			expectedErr: fmt.Errorf("failed to schedule subscriber notification for subscription %d: %w", repositorySubscription.ID, unexpectedErr),
 		},
 		{
-			name:  "success - it notifies subscribers and marks the match received when provider match is finished",
+			name:  "success - it notifies subscribers and marks the match resolved when provider match is finished",
 			input: providerMatchID,
 			providerMatchRepository: func(t *testing.T) *mocks.ProviderMatchRepository {
 				t.Helper()
@@ -955,7 +787,7 @@ func TestResultCheckerService_CheckProviderMatchResult(t *testing.T) {
 				t.Helper()
 				m := mocks.NewMatchRepository(t)
 				m.On("One", ctx, models.Match{ID: matchID}).Return(&scheduledMatch, nil).Once()
-				m.On("Update", ctx, matchID, models.Match{ResultStatus: models.Received, HomeScore: &providerAPIMatchFinished.HomeScore, AwayScore: &providerAPIMatchFinished.AwayScore}).Return(&models.Match{}, nil).Once()
+				m.On("Update", ctx, matchID, models.Match{ResultStatus: models.Resolved, HomeScore: &providerAPIMatchFinished.HomeScore, AwayScore: &providerAPIMatchFinished.AwayScore}).Return(&models.Match{}, nil).Once()
 				return m
 			},
 			providerTeamRepository: func(t *testing.T) *mocks.ProviderTeamRepository {

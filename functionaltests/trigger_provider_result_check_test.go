@@ -56,7 +56,7 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_ProviderMatchNotFou
 		StartsAt:     testutils.RandomFutureDate(s.T()),
 		HomeTeamID:   uint(teamSeeds[0].TeamID),
 		AwayTeamID:   uint(teamSeeds[1].TeamID),
-		ResultStatus: string(models.Scheduled),
+		ResultStatus: string(models.Pending),
 	})
 	providerMatch := testutils.CreateProviderMatch(s.T(), s.db, testutils.FakeRepositoryProviderMatch(func(pm *repository.ProviderMatch) {
 		pm.MatchID = match.ID
@@ -133,7 +133,7 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_ProviderAPIReturnsE
 		StartsAt:     testutils.RandomFutureDate(s.T()),
 		HomeTeamID:   uint(teamSeeds[0].TeamID),
 		AwayTeamID:   uint(teamSeeds[1].TeamID),
-		ResultStatus: string(models.Scheduled),
+		ResultStatus: string(models.Pending),
 	}
 	match := testutils.CreateMatch(s.T(), s.db, matchToCreate)
 	providerMatch := testutils.CreateProviderMatch(s.T(), s.db, testutils.FakeRepositoryProviderMatch(func(pm *repository.ProviderMatch) {
@@ -180,17 +180,7 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_ProviderAPIReturnsE
 	s.Equal(string(models.CodeInternalServerError), response.Code)
 
 	matches := testutils.ListMatches(s.T(), s.db)
-	s.Equal([]repository.Match{
-		{
-			ID:           match.ID,
-			HomeTeamID:   match.HomeTeamID,
-			AwayTeamID:   match.AwayTeamID,
-			StartsAt:     match.StartsAt,
-			ResultStatus: string(models.APIError),
-			CreatedAt:    match.CreatedAt,
-			UpdatedAt:    matches[0].UpdatedAt,
-		},
-	}, matches)
+	s.Equal([]repository.Match{match}, matches)
 }
 
 func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_ProviderAPIReturnsInvalidResponseBody() {
@@ -200,7 +190,7 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_ProviderAPIReturnsI
 		StartsAt:     testutils.RandomFutureDate(s.T()),
 		HomeTeamID:   uint(teamSeeds[0].TeamID),
 		AwayTeamID:   uint(teamSeeds[1].TeamID),
-		ResultStatus: string(models.Scheduled),
+		ResultStatus: string(models.Pending),
 	}
 	match := testutils.CreateMatch(s.T(), s.db, matchToCreate)
 	providerMatch := testutils.CreateProviderMatch(s.T(), s.db, testutils.FakeRepositoryProviderMatch(func(pm *repository.ProviderMatch) {
@@ -246,17 +236,7 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_ProviderAPIReturnsI
 	s.Equal(string(models.CodeInternalServerError), response.Code)
 
 	matches := testutils.ListMatches(s.T(), s.db)
-	s.Equal([]repository.Match{
-		{
-			ID:           match.ID,
-			HomeTeamID:   match.HomeTeamID,
-			AwayTeamID:   match.AwayTeamID,
-			StartsAt:     match.StartsAt,
-			ResultStatus: string(models.APIError),
-			CreatedAt:    match.CreatedAt,
-			UpdatedAt:    matches[0].UpdatedAt,
-		},
-	}, matches)
+	s.Equal([]repository.Match{match}, matches)
 }
 
 func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_MatchNotFoundInProviderAPI() {
@@ -266,7 +246,7 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_MatchNotFoundInProv
 		StartsAt:     testutils.RandomFutureDate(s.T()),
 		HomeTeamID:   uint(teamSeeds[0].TeamID),
 		AwayTeamID:   uint(teamSeeds[1].TeamID),
-		ResultStatus: string(models.Scheduled),
+		ResultStatus: string(models.Pending),
 	}
 	match := testutils.CreateMatch(s.T(), s.db, matchToCreate)
 	providerMatch := testutils.CreateProviderMatch(s.T(), s.db, testutils.FakeRepositoryProviderMatch(func(pm *repository.ProviderMatch) {
@@ -339,7 +319,7 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_MatchFoundWithUnexp
 		StartsAt:     testutils.RandomFutureDate(s.T()),
 		HomeTeamID:   uint(teamSeeds[0].TeamID),
 		AwayTeamID:   uint(teamSeeds[1].TeamID),
-		ResultStatus: string(models.Scheduled),
+		ResultStatus: string(models.Pending),
 	}
 	match := testutils.CreateMatch(s.T(), s.db, matchToCreate)
 	providerMatchID := uint(gofakeit.Uint32())
@@ -387,18 +367,9 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_MatchFoundWithUnexp
 
 	s.Require().Equal(http.StatusNoContent, resp.StatusCode)
 
+	// Match is left untouched: an unexpected provider status is only logged, not written to Match.
 	matches := testutils.ListMatches(s.T(), s.db)
-	s.Equal([]repository.Match{
-		{
-			ID:           match.ID,
-			HomeTeamID:   match.HomeTeamID,
-			AwayTeamID:   match.AwayTeamID,
-			StartsAt:     match.StartsAt,
-			ResultStatus: string(models.Cancelled),
-			CreatedAt:    match.CreatedAt,
-			UpdatedAt:    matches[0].UpdatedAt,
-		},
-	}, matches)
+	s.Equal([]repository.Match{match}, matches)
 
 	providerMatches := testutils.ListProviderMatches(s.T(), s.db)
 	providerStatus := "Canc."
@@ -426,7 +397,7 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_MatchNotFinished() 
 		StartsAt:     testutils.RandomFutureDate(s.T()),
 		HomeTeamID:   uint(teamSeeds[0].TeamID),
 		AwayTeamID:   uint(teamSeeds[1].TeamID),
-		ResultStatus: string(models.Scheduled),
+		ResultStatus: string(models.Pending),
 	}
 	match := testutils.CreateMatch(s.T(), s.db, matchToCreate)
 
@@ -492,7 +463,7 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_MatchNotFinished() 
 			HomeTeamID:   match.HomeTeamID,
 			AwayTeamID:   match.AwayTeamID,
 			StartsAt:     match.StartsAt,
-			ResultStatus: string(models.Scheduled),
+			ResultStatus: string(models.Pending),
 			CreatedAt:    match.CreatedAt,
 			UpdatedAt:    match.UpdatedAt,
 		},
@@ -537,7 +508,7 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_MatchNotFinishedAnd
 		StartsAt:     testutils.RandomFutureDate(s.T()),
 		HomeTeamID:   uint(teamSeeds[0].TeamID),
 		AwayTeamID:   uint(teamSeeds[1].TeamID),
-		ResultStatus: string(models.Scheduled),
+		ResultStatus: string(models.Pending),
 	}
 	match := testutils.CreateMatch(s.T(), s.db, matchToCreate)
 
@@ -607,7 +578,7 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_MatchNotFinishedAnd
 			HomeTeamID:   match.HomeTeamID,
 			AwayTeamID:   match.AwayTeamID,
 			StartsAt:     match.StartsAt,
-			ResultStatus: string(models.Scheduled),
+			ResultStatus: string(models.Pending),
 			CreatedAt:    match.CreatedAt,
 			UpdatedAt:    match.UpdatedAt,
 		},
@@ -638,7 +609,7 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_MatchFinished() {
 		StartsAt:     testutils.RandomFutureDate(s.T()),
 		HomeTeamID:   uint(teamSeeds[0].TeamID),
 		AwayTeamID:   uint(teamSeeds[1].TeamID),
-		ResultStatus: string(models.Scheduled),
+		ResultStatus: string(models.Pending),
 	}
 	match := testutils.CreateMatch(s.T(), s.db, matchToCreate)
 
@@ -706,7 +677,7 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_MatchFinished() {
 			HomeTeamID:   match.HomeTeamID,
 			AwayTeamID:   match.AwayTeamID,
 			StartsAt:     match.StartsAt,
-			ResultStatus: string(models.Received),
+			ResultStatus: string(models.Resolved),
 			HomeScore:    &fixture.Home.Score,
 			AwayScore:    &fixture.Away.Score,
 			CreatedAt:    match.CreatedAt,

@@ -86,7 +86,7 @@ func (s *FunctionalTestSuite) TestTriggerSubscriberNotification_SubscriptionAlre
 		StartsAt:     testutils.RandomFutureDate(s.T()),
 		HomeTeamID:   uint(teamSeeds[0].TeamID),
 		AwayTeamID:   uint(teamSeeds[1].TeamID),
-		ResultStatus: string(models.Received),
+		ResultStatus: string(models.Resolved),
 	}
 	match := testutils.CreateMatch(s.T(), s.db, matchToCreate)
 
@@ -134,7 +134,7 @@ func (s *FunctionalTestSuite) TestTriggerSubscriberNotification_MatchScoreNotSet
 		StartsAt:     testutils.RandomFutureDate(s.T()),
 		HomeTeamID:   uint(teamSeeds[0].TeamID),
 		AwayTeamID:   uint(teamSeeds[1].TeamID),
-		ResultStatus: string(models.Received),
+		ResultStatus: string(models.Resolved),
 	}
 	match := testutils.CreateMatch(s.T(), s.db, matchToCreate)
 
@@ -182,7 +182,7 @@ func (s *FunctionalTestSuite) TestTriggerSubscriberNotification_SubscriberReturn
 		StartsAt:     testutils.RandomFutureDate(s.T()),
 		HomeTeamID:   uint(teamSeeds[0].TeamID),
 		AwayTeamID:   uint(teamSeeds[1].TeamID),
-		ResultStatus: string(models.Received),
+		ResultStatus: string(models.Resolved),
 		HomeScore:    &homeScore,
 		AwayScore:    &awayScore,
 	}
@@ -255,7 +255,7 @@ func (s *FunctionalTestSuite) TestTriggerSubscriberNotification_SubscriberReturn
 		StartsAt:     testutils.RandomFutureDate(s.T()),
 		HomeTeamID:   uint(teamSeeds[0].TeamID),
 		AwayTeamID:   uint(teamSeeds[1].TeamID),
-		ResultStatus: string(models.Received),
+		ResultStatus: string(models.Resolved),
 		HomeScore:    &homeScore,
 		AwayScore:    &awayScore,
 	}

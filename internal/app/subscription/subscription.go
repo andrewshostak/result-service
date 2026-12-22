@@ -137,7 +137,7 @@ func (s *SubscriptionService) Delete(ctx context.Context, request models.DeleteS
 }
 
 func (s *SubscriptionService) isMatchResultScheduled(match models.Match) bool {
-	return match.ResultStatus == models.Scheduled
+	return match.ResultStatus == models.Pending
 }
 
 func (s *SubscriptionService) isSubscriberNotified(subscription models.Subscription) bool {

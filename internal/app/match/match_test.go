@@ -66,11 +66,11 @@ func TestMatchService_Create(t *testing.T) {
 	matchID := uint(gofakeit.Uint8())
 	matchResultScheduled := testutils.FakeMatch(func(r *models.Match) {
 		r.ID = matchID
-		r.ResultStatus = models.Scheduled
+		r.ResultStatus = models.Pending
 	})
-	matchResultReceived := testutils.FakeMatch(func(r *models.Match) {
+	matchResultResolved := testutils.FakeMatch(func(r *models.Match) {
 		r.ID = matchID
-		r.ResultStatus = models.Received
+		r.ResultStatus = models.Resolved
 	})
 
 	providerAPIMatchID := uint(gofakeit.Uint32())
@@ -191,10 +191,10 @@ func TestMatchService_Create(t *testing.T) {
 					HomeTeamID: aliasHome.TeamID,
 					AwayTeamID: aliasAway.TeamID,
 					StartsAt:   startsAt.UTC(),
-				}).Return(&matchResultReceived, nil).Once()
+				}).Return(&matchResultResolved, nil).Once()
 				return m
 			},
-			expectedErr: fmt.Errorf("match already exists with result status: %s", matchResultReceived.ResultStatus),
+			expectedErr: fmt.Errorf("match already exists with result status: %s", matchResultResolved.ResultStatus),
 		},
 		{
 			name:  "it returns an error when match saving fails",
@@ -218,7 +218,7 @@ func TestMatchService_Create(t *testing.T) {
 					HomeTeamID:   aliasHome.TeamID,
 					AwayTeamID:   aliasAway.TeamID,
 					StartsAt:     startsAt.UTC(),
-					ResultStatus: models.NotScheduled,
+					ResultStatus: models.Exhausted,
 				}).Return(nil, errUnexpected).Once()
 				return m
 			},
@@ -242,7 +242,7 @@ func TestMatchService_Create(t *testing.T) {
 					r.HomeTeamID = aliasHome.TeamID
 					r.AwayTeamID = aliasAway.TeamID
 					r.StartsAt = startsAt.UTC()
-					r.ResultStatus = models.NotScheduled
+					r.ResultStatus = models.Exhausted
 				})
 				m.On("One", ctx, models.Match{
 					HomeTeamID: aliasHome.TeamID,
@@ -253,7 +253,7 @@ func TestMatchService_Create(t *testing.T) {
 					HomeTeamID:   aliasHome.TeamID,
 					AwayTeamID:   aliasAway.TeamID,
 					StartsAt:     startsAt.UTC(),
-					ResultStatus: models.NotScheduled,
+					ResultStatus: models.Exhausted,
 				}).Return(&savedMatch, nil).Once()
 				return m
 			},
@@ -289,10 +289,10 @@ func TestMatchService_Create(t *testing.T) {
 					r.HomeTeamID = aliasHome.TeamID
 					r.AwayTeamID = aliasAway.TeamID
 					r.StartsAt = startsAt.UTC()
-					r.ResultStatus = models.NotScheduled
+					r.ResultStatus = models.Exhausted
 				})
 				updatedMatch := savedMatch
-				updatedMatch.ResultStatus = models.Scheduled
+				updatedMatch.ResultStatus = models.Pending
 				m.On("One", ctx, models.Match{
 					HomeTeamID: aliasHome.TeamID,
 					AwayTeamID: aliasAway.TeamID,
@@ -302,9 +302,9 @@ func TestMatchService_Create(t *testing.T) {
 					HomeTeamID:   aliasHome.TeamID,
 					AwayTeamID:   aliasAway.TeamID,
 					StartsAt:     startsAt.UTC(),
-					ResultStatus: models.NotScheduled,
+					ResultStatus: models.Exhausted,
 				}).Return(&savedMatch, nil).Once()
-				m.On("Update", ctx, matchID, models.Match{ResultStatus: models.Scheduled}).Return(&updatedMatch, nil).Once()
+				m.On("Update", ctx, matchID, models.Match{ResultStatus: models.Pending}).Return(&updatedMatch, nil).Once()
 				return m
 			},
 			providerTeamRepository: func(t *testing.T) *mocks.ProviderTeamRepository {
@@ -367,7 +367,7 @@ func TestMatchService_Create(t *testing.T) {
 					r.HomeTeamID = aliasHome.TeamID
 					r.AwayTeamID = aliasAway.TeamID
 					r.StartsAt = startsAt.UTC()
-					r.ResultStatus = models.NotScheduled
+					r.ResultStatus = models.Exhausted
 				})
 				m.On("One", ctx, models.Match{
 					HomeTeamID: aliasHome.TeamID,
@@ -378,7 +378,7 @@ func TestMatchService_Create(t *testing.T) {
 					HomeTeamID:   aliasHome.TeamID,
 					AwayTeamID:   aliasAway.TeamID,
 					StartsAt:     startsAt.UTC(),
-					ResultStatus: models.NotScheduled,
+					ResultStatus: models.Exhausted,
 				}).Return(&savedMatch, nil).Once()
 				return m
 			},
@@ -416,7 +416,7 @@ func TestMatchService_Create(t *testing.T) {
 					r.HomeTeamID = aliasHome.TeamID
 					r.AwayTeamID = aliasAway.TeamID
 					r.StartsAt = startsAt.UTC()
-					r.ResultStatus = models.NotScheduled
+					r.ResultStatus = models.Exhausted
 				})
 				m.On("One", ctx, models.Match{
 					HomeTeamID: aliasHome.TeamID,
@@ -427,7 +427,7 @@ func TestMatchService_Create(t *testing.T) {
 					HomeTeamID:   aliasHome.TeamID,
 					AwayTeamID:   aliasAway.TeamID,
 					StartsAt:     startsAt.UTC(),
-					ResultStatus: models.NotScheduled,
+					ResultStatus: models.Exhausted,
 				}).Return(&savedMatch, nil).Once()
 				return m
 			},
@@ -465,7 +465,7 @@ func TestMatchService_Create(t *testing.T) {
 					r.HomeTeamID = aliasHome.TeamID
 					r.AwayTeamID = aliasAway.TeamID
 					r.StartsAt = startsAt.UTC()
-					r.ResultStatus = models.NotScheduled
+					r.ResultStatus = models.Exhausted
 				})
 				m.On("One", ctx, models.Match{
 					HomeTeamID: aliasHome.TeamID,
@@ -476,7 +476,7 @@ func TestMatchService_Create(t *testing.T) {
 					HomeTeamID:   aliasHome.TeamID,
 					AwayTeamID:   aliasAway.TeamID,
 					StartsAt:     startsAt.UTC(),
-					ResultStatus: models.NotScheduled,
+					ResultStatus: models.Exhausted,
 				}).Return(&savedMatch, nil).Once()
 				return m
 			},
@@ -521,7 +521,7 @@ func TestMatchService_Create(t *testing.T) {
 					r.HomeTeamID = aliasHome.TeamID
 					r.AwayTeamID = aliasAway.TeamID
 					r.StartsAt = startsAt.UTC()
-					r.ResultStatus = models.NotScheduled
+					r.ResultStatus = models.Exhausted
 				})
 				m.On("One", ctx, models.Match{
 					HomeTeamID: aliasHome.TeamID,
@@ -532,7 +532,7 @@ func TestMatchService_Create(t *testing.T) {
 					HomeTeamID:   aliasHome.TeamID,
 					AwayTeamID:   aliasAway.TeamID,
 					StartsAt:     startsAt.UTC(),
-					ResultStatus: models.NotScheduled,
+					ResultStatus: models.Exhausted,
 				}).Return(&savedMatch, nil).Once()
 				return m
 			},
@@ -576,7 +576,7 @@ func TestMatchService_Create(t *testing.T) {
 					r.HomeTeamID = aliasHome.TeamID
 					r.AwayTeamID = aliasAway.TeamID
 					r.StartsAt = startsAt.UTC()
-					r.ResultStatus = models.NotScheduled
+					r.ResultStatus = models.Exhausted
 				})
 				m.On("One", ctx, models.Match{
 					HomeTeamID: aliasHome.TeamID,
@@ -587,7 +587,7 @@ func TestMatchService_Create(t *testing.T) {
 					HomeTeamID:   aliasHome.TeamID,
 					AwayTeamID:   aliasAway.TeamID,
 					StartsAt:     startsAt.UTC(),
-					ResultStatus: models.NotScheduled,
+					ResultStatus: models.Exhausted,
 				}).Return(&savedMatch, nil).Once()
 				return m
 			},
@@ -637,7 +637,7 @@ func TestMatchService_Create(t *testing.T) {
 					r.HomeTeamID = aliasHome.TeamID
 					r.AwayTeamID = aliasAway.TeamID
 					r.StartsAt = startsAt.UTC()
-					r.ResultStatus = models.NotScheduled
+					r.ResultStatus = models.Exhausted
 				})
 				m.On("One", ctx, models.Match{
 					HomeTeamID: aliasHome.TeamID,
@@ -648,7 +648,7 @@ func TestMatchService_Create(t *testing.T) {
 					HomeTeamID:   aliasHome.TeamID,
 					AwayTeamID:   aliasAway.TeamID,
 					StartsAt:     startsAt.UTC(),
-					ResultStatus: models.NotScheduled,
+					ResultStatus: models.Exhausted,
 				}).Return(&savedMatch, nil).Once()
 				return m
 			},
@@ -709,7 +709,7 @@ func TestMatchService_Create(t *testing.T) {
 					r.HomeTeamID = aliasHome.TeamID
 					r.AwayTeamID = aliasAway.TeamID
 					r.StartsAt = startsAt.UTC()
-					r.ResultStatus = models.NotScheduled
+					r.ResultStatus = models.Exhausted
 				})
 				m.On("One", ctx, models.Match{
 					HomeTeamID: aliasHome.TeamID,
@@ -720,9 +720,9 @@ func TestMatchService_Create(t *testing.T) {
 					HomeTeamID:   aliasHome.TeamID,
 					AwayTeamID:   aliasAway.TeamID,
 					StartsAt:     startsAt.UTC(),
-					ResultStatus: models.NotScheduled,
+					ResultStatus: models.Exhausted,
 				}).Return(&savedMatch, nil).Once()
-				m.On("Update", ctx, matchID, models.Match{ResultStatus: models.Scheduled}).Return(nil, errUnexpected).Once()
+				m.On("Update", ctx, matchID, models.Match{ResultStatus: models.Pending}).Return(nil, errUnexpected).Once()
 				return m
 			},
 			providerTeamRepository: func(t *testing.T) *mocks.ProviderTeamRepository {
@@ -762,7 +762,7 @@ func TestMatchService_Create(t *testing.T) {
 				}).Return(&models.CheckResultTask{}, nil).Once()
 				return m
 			},
-			expectedErr: fmt.Errorf("failed to update match status to %s: %w", models.Scheduled, errUnexpected),
+			expectedErr: fmt.Errorf("failed to update match status to %s: %w", models.Pending, errUnexpected),
 		},
 		{
 			name: "success - it creates match and schedules result check off the earlier of request and provider time",
@@ -786,10 +786,10 @@ func TestMatchService_Create(t *testing.T) {
 					r.HomeTeamID = aliasHome.TeamID
 					r.AwayTeamID = aliasAway.TeamID
 					r.StartsAt = requestStartsAt.UTC()
-					r.ResultStatus = models.NotScheduled
+					r.ResultStatus = models.Exhausted
 				})
 				updatedMatch := savedMatch
-				updatedMatch.ResultStatus = models.Scheduled
+				updatedMatch.ResultStatus = models.Pending
 				m.On("One", ctx, models.Match{
 					HomeTeamID: aliasHome.TeamID,
 					AwayTeamID: aliasAway.TeamID,
@@ -799,9 +799,9 @@ func TestMatchService_Create(t *testing.T) {
 					HomeTeamID:   aliasHome.TeamID,
 					AwayTeamID:   aliasAway.TeamID,
 					StartsAt:     requestStartsAt.UTC(),
-					ResultStatus: models.NotScheduled,
+					ResultStatus: models.Exhausted,
 				}).Return(&savedMatch, nil).Once()
-				m.On("Update", ctx, matchID, models.Match{ResultStatus: models.Scheduled}).Return(&updatedMatch, nil).Once()
+				m.On("Update", ctx, matchID, models.Match{ResultStatus: models.Pending}).Return(&updatedMatch, nil).Once()
 				return m
 			},
 			providerTeamRepository: func(t *testing.T) *mocks.ProviderTeamRepository {
@@ -865,10 +865,10 @@ func TestMatchService_Create(t *testing.T) {
 					r.HomeTeamID = aliasHome.TeamID
 					r.AwayTeamID = aliasAway.TeamID
 					r.StartsAt = requestStartsAtEarlier.UTC()
-					r.ResultStatus = models.NotScheduled
+					r.ResultStatus = models.Exhausted
 				})
 				updatedMatch := savedMatch
-				updatedMatch.ResultStatus = models.Scheduled
+				updatedMatch.ResultStatus = models.Pending
 				m.On("One", ctx, models.Match{
 					HomeTeamID: aliasHome.TeamID,
 					AwayTeamID: aliasAway.TeamID,
@@ -878,9 +878,9 @@ func TestMatchService_Create(t *testing.T) {
 					HomeTeamID:   aliasHome.TeamID,
 					AwayTeamID:   aliasAway.TeamID,
 					StartsAt:     requestStartsAtEarlier.UTC(),
-					ResultStatus: models.NotScheduled,
+					ResultStatus: models.Exhausted,
 				}).Return(&savedMatch, nil).Once()
-				m.On("Update", ctx, matchID, models.Match{ResultStatus: models.Scheduled}).Return(&updatedMatch, nil).Once()
+				m.On("Update", ctx, matchID, models.Match{ResultStatus: models.Pending}).Return(&updatedMatch, nil).Once()
 				return m
 			},
 			providerTeamRepository: func(t *testing.T) *mocks.ProviderTeamRepository {

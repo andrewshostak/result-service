@@ -28,7 +28,7 @@ func (s *FunctionalTestSuite) TestCreateSubscription_Success() {
 		StartsAt:     gofakeit.Date(),
 		HomeTeamID:   uint(teamSeeds[0].TeamID),
 		AwayTeamID:   uint(teamSeeds[1].TeamID),
-		ResultStatus: string(models.Scheduled),
+		ResultStatus: string(models.Pending),
 	}
 	created := testutils.CreateMatch(s.T(), s.db, match)
 
@@ -140,7 +140,7 @@ func (s *FunctionalTestSuite) TestCreateSubscription_MatchResultNotScheduled() {
 		StartsAt:     gofakeit.Date(),
 		HomeTeamID:   uint(teamSeeds[0].TeamID),
 		AwayTeamID:   uint(teamSeeds[1].TeamID),
-		ResultStatus: string(models.NotScheduled),
+		ResultStatus: string(models.Exhausted),
 	}
 	created := testutils.CreateMatch(s.T(), s.db, match)
 
@@ -184,7 +184,7 @@ func (s *FunctionalTestSuite) TestCreateSubscription_SubscriptionAlreadyExists()
 		StartsAt:     gofakeit.Date(),
 		HomeTeamID:   uint(teamSeeds[0].TeamID),
 		AwayTeamID:   uint(teamSeeds[1].TeamID),
-		ResultStatus: string(models.Scheduled),
+		ResultStatus: string(models.Pending),
 	}
 	created := testutils.CreateMatch(s.T(), s.db, match)
 
@@ -233,7 +233,7 @@ func (s *FunctionalTestSuite) TestDeleteSubscription_Success() {
 		StartsAt:     startsAt,
 		HomeTeamID:   uint(teamSeeds[0].TeamID),
 		AwayTeamID:   uint(teamSeeds[1].TeamID),
-		ResultStatus: string(models.Scheduled),
+		ResultStatus: string(models.Pending),
 	}
 	createdMatch := testutils.CreateMatch(s.T(), s.db, match)
 
@@ -354,7 +354,7 @@ func (s *FunctionalTestSuite) TestDeleteSubscription_SuccessOtherMatchSubscripti
 		StartsAt:     startsAt,
 		HomeTeamID:   uint(teamSeeds[0].TeamID),
 		AwayTeamID:   uint(teamSeeds[1].TeamID),
-		ResultStatus: string(models.Scheduled),
+		ResultStatus: string(models.Pending),
 	}
 	createdMatch := testutils.CreateMatch(s.T(), s.db, match)
 
@@ -412,7 +412,7 @@ func (s *FunctionalTestSuite) TestDeleteSubscription_CheckResultTaskRelationDoes
 		StartsAt:     startsAt,
 		HomeTeamID:   uint(teamSeeds[0].TeamID),
 		AwayTeamID:   uint(teamSeeds[1].TeamID),
-		ResultStatus: string(models.Scheduled),
+		ResultStatus: string(models.Pending),
 	}
 	createdMatch := testutils.CreateMatch(s.T(), s.db, match)
 
@@ -542,7 +542,7 @@ func (s *FunctionalTestSuite) TestDeleteSubscription_SubscriptionNotFound() {
 		StartsAt:     startsAt,
 		HomeTeamID:   uint(teamSeeds[0].TeamID),
 		AwayTeamID:   uint(teamSeeds[1].TeamID),
-		ResultStatus: string(models.NotScheduled),
+		ResultStatus: string(models.Exhausted),
 	}
 	createdMatch := testutils.CreateMatch(s.T(), s.db, match)
 
@@ -590,7 +590,7 @@ func (s *FunctionalTestSuite) TestDeleteSubscription_SubscriberAlreadyNotified()
 		StartsAt:     startsAt,
 		HomeTeamID:   uint(teamSeeds[0].TeamID),
 		AwayTeamID:   uint(teamSeeds[1].TeamID),
-		ResultStatus: string(models.Received),
+		ResultStatus: string(models.Resolved),
 	}
 	createdMatch := testutils.CreateMatch(s.T(), s.db, match)
 
