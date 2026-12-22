@@ -18,8 +18,14 @@ func CompareRequest(t *testing.T, expected, actual *http.Request) bool {
 		return false
 	}
 
-	if expected.URL.String() != actual.URL.String() {
-		t.Logf("expected URL: %s, got: %s", expected.URL.String(), actual.URL.String())
+	// fotmobscraping appends a "_" cache-busting query param with a random value on every request; ignore it here.
+	actualURL := *actual.URL
+	query := actualURL.Query()
+	query.Del("_")
+	actualURL.RawQuery = query.Encode()
+
+	if expected.URL.String() != actualURL.String() {
+		t.Logf("expected URL: %s, got: %s", expected.URL.String(), actualURL.String())
 
 		return false
 	}
