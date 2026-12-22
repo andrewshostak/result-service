@@ -69,6 +69,11 @@ func (c *Client) fetchPageProps(ctx context.Context, path string) (json.RawMessa
 		return nil, fmt.Errorf("failed to create request to get page %s: %w", path, err)
 	}
 
+	// CloudFront caches this page for up to an hour; a changing query param busts that cache so match status isn't stale.
+	query := req.URL.Query()
+	query.Set("_", fmt.Sprintf("%d", time.Now().UnixNano()))
+	req.URL.RawQuery = query.Encode()
+
 	req.Header.Set("User-Agent", "golang-app")
 
 	// TODO: temporary, remove once we have enough data on request duration in prod.
