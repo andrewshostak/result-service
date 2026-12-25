@@ -198,7 +198,7 @@ func (s *ResultCheckerService) reconcileAndNotify(ctx context.Context, matchID u
 func (s *ResultCheckerService) reconcileMatch(ctx context.Context, matchID uint) (bool, error) {
 	providerMatches, err := s.providerMatchRepository.ListByMatchID(ctx, matchID)
 	if err != nil {
-		return false, fmt.Errorf("failed to list provider matches: %w", err)
+		return false, err
 	}
 
 	target, ok := decideMatchOutcome(providerMatches)
@@ -208,7 +208,7 @@ func (s *ResultCheckerService) reconcileMatch(ctx context.Context, matchID uint)
 
 	updated, err := s.matchRepository.FinalizeIfPending(ctx, matchID, target)
 	if err != nil {
-		return false, fmt.Errorf("failed to finalize match: %w", err)
+		return false, err
 	}
 
 	if !updated {
@@ -225,6 +225,16 @@ func (s *ResultCheckerService) reconcileMatch(ctx context.Context, matchID uint)
 				Msg("providers disagree on match outcome")
 
 			return false, nil
+		}
+
+		if target.ResultStatus == models.Resolved && scoresMismatch(*current, target) {
+			s.logger.Error().
+				Uint("match_id", matchID).
+				Int("attempted_home_score", *target.HomeScore).
+				Int("attempted_away_score", *target.AwayScore).
+				Any("actual_home_score", current.HomeScore).
+				Any("actual_away_score", current.AwayScore).
+				Msg("providers disagree on match score")
 		}
 
 		// Already recorded by us or another provider - safe to report resolved since ScheduleSubscriberNotification is idempotent by task name.
@@ -273,10 +283,6 @@ func (s *ResultCheckerService) scheduleSubscriberNotifications(ctx context.Conte
 	subscriptions, err := s.subscriptionRepository.ListByMatchAndStatus(ctx, matchID, models.PendingSub)
 	if err != nil {
 		return fmt.Errorf("failed to get subscriptions: %w", err)
-	}
-
-	if len(subscriptions) == 0 {
-		s.logger.Error().Uint("match_id", matchID).Msg("no pending subscriptions found for the match")
 	}
 
 	for _, subscription := range subscriptions {
@@ -329,4 +335,8 @@ func decideMatchOutcome(providerMatches []models.ProviderMatch) (models.Match, b
 // True once a provider has nothing left to learn on its own: a final answer (finished/cancelled) or it gave up (unknown).
 func isProviderMatchTerminal(status models.ProviderMatchStatus) bool {
 	return status == models.StatusMatchFinished || status == models.StatusMatchCancelled || status == models.StatusMatchUnknown
+}
+
+func scoresMismatch(current, target models.Match) bool {
+	return current.HomeScore == nil || current.AwayScore == nil || *current.HomeScore != *target.HomeScore || *current.AwayScore != *target.AwayScore
 }

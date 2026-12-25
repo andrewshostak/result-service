@@ -362,7 +362,7 @@ func TestResultCheckerService_CheckProviderMatchResult(t *testing.T) {
 				m.On("GetMatch", ctx, providerMatch.ProviderMatchID, providerTeamID, startsAt).Return(nil, match.ErrMatchNotFound).Once()
 				return m
 			},
-			expectedErr: fmt.Errorf("failed to reconcile match %d: %w", matchID, fmt.Errorf("failed to finalize match: %w", unexpectedErr)),
+			expectedErr: fmt.Errorf("failed to reconcile match %d: %w", matchID, unexpectedErr),
 		},
 		{
 			name:  "success - it marks the match exhausted when the provider's match is not found and no provider still has it",
@@ -808,7 +808,7 @@ func TestResultCheckerService_CheckProviderMatchResult(t *testing.T) {
 				m.On("GetMatch", ctx, providerMatch.ProviderMatchID, providerTeamID, startsAt).Return(&providerAPIMatchFinished, nil).Once()
 				return m
 			},
-			expectedErr: fmt.Errorf("failed to reconcile match %d: %w", matchID, fmt.Errorf("failed to finalize match: %w", unexpectedErr)),
+			expectedErr: fmt.Errorf("failed to reconcile match %d: %w", matchID, unexpectedErr),
 		},
 		{
 			name:  "it returns an error when provider match status is finished and subscriptions retrieval fails",
