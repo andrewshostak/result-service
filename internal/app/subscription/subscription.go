@@ -41,7 +41,7 @@ func (s *SubscriptionService) Create(ctx context.Context, request models.CreateS
 		return fmt.Errorf("failed to get a match: %w", err)
 	}
 
-	if !s.isMatchResultScheduled(*match) {
+	if !s.isMatchResultPending(*match) {
 		return models.NewUnprocessableContentError(errors.New("match result status doesn't allow to create a subscription"))
 	}
 
@@ -136,7 +136,7 @@ func (s *SubscriptionService) Delete(ctx context.Context, request models.DeleteS
 	return nil
 }
 
-func (s *SubscriptionService) isMatchResultScheduled(match models.Match) bool {
+func (s *SubscriptionService) isMatchResultPending(match models.Match) bool {
 	return match.ResultStatus == models.Pending
 }
 

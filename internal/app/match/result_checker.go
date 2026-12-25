@@ -73,7 +73,8 @@ func (s *ResultCheckerService) CheckProviderMatchResult(ctx context.Context, pro
 		return fmt.Errorf("failed to get match from provider api for match %d (provider match %d): %w", match.ID, providerMatchID, err)
 	}
 
-	if _, err := s.providerMatchRepository.Save(ctx, providerAPIMatch.ToProviderMatch(match.ID, providerMatch.Provider)); err != nil {
+	providerMatch, err = s.providerMatchRepository.Save(ctx, providerAPIMatch.ToProviderMatch(match.ID, providerMatch.Provider))
+	if err != nil {
 		return fmt.Errorf("failed to save provider match with id %d and match id %d: %w", providerAPIMatch.ID, match.ID, err)
 	}
 

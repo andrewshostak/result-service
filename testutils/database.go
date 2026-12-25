@@ -69,10 +69,16 @@ func CreateProviderMatch(t *testing.T, db *sqlx.DB, providerMatch repository.Pro
 func CreateCheckResultTask(t *testing.T, db *sqlx.DB, task repository.CheckResultTask) repository.CheckResultTask {
 	t.Helper()
 
-	var created repository.CheckResultTask
-	query := "INSERT INTO check_result_tasks (provider_match_id, name, execute_at) VALUES ($1, $2, $3) RETURNING *"
+	// Mirrors the attempt_number column's own DB default, since callers that don't care about it just leave the field at its Go zero value.
+	attemptNumber := task.AttemptNumber
+	if attemptNumber == 0 {
+		attemptNumber = 1
+	}
 
-	err := db.Get(&created, query, task.ProviderMatchID, task.Name, task.ExecuteAt)
+	var created repository.CheckResultTask
+	query := "INSERT INTO check_result_tasks (provider_match_id, name, attempt_number, execute_at) VALUES ($1, $2, $3, $4) RETURNING *"
+
+	err := db.Get(&created, query, task.ProviderMatchID, task.Name, attemptNumber, task.ExecuteAt)
 	require.NoError(t, err)
 
 	return created

@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	cloudtasks "cloud.google.com/go/cloudtasks/apiv2"
+	"cloud.google.com/go/cloudtasks/apiv2/cloudtaskspb"
 	"github.com/andrewshostak/result-service/testutils"
 	"github.com/brianvoe/gofakeit/v6"
 	"github.com/gin-gonic/gin"
@@ -22,9 +24,19 @@ import (
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 	"github.com/testcontainers/testcontainers-go/network"
 	"github.com/testcontainers/testcontainers-go/wait"
+	"google.golang.org/api/option"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
 )
 
 const subscriptionEncryptionKey = "i_am_an_encryption_key"
+
+// Queues created on the emulator via -initial-queue - purged between tests to stop deterministic
+// task names (built from auto-incrementing, RESTART IDENTITY'd DB ids) from colliding across tests.
+var cloudTasksQueueNames = []string{
+	"projects/test-project/locations/europe-west3/queues/check-result",
+	"projects/test-project/locations/europe-west3/queues/notify-subscriber",
+}
 
 type FunctionalTestSuite struct {
 	suite.Suite
@@ -35,7 +47,8 @@ type FunctionalTestSuite struct {
 	smocker           testcontainers.Container
 	testNetwork       *testcontainers.DockerNetwork
 
-	db *sqlx.DB
+	db            *sqlx.DB
+	cloudTasksAPI *cloudtasks.Client
 
 	apiBaseURL      string
 	smockerAdminURL string
@@ -87,8 +100,15 @@ func (s *FunctionalTestSuite) SetupSuite() {
 			nw.Name: {"cloud-tasks-emulator"},
 		},
 		ExposedPorts: []string{"8123/tcp"},
-		Cmd:          []string{"-host", "0.0.0.0", "-port", "8123", "-initial-queue", "projects/test-project/locations/europe-west3/queues/check-result", "-initial-queue", "projects/test-project/locations/europe-west3/queues/notify-subscriber"},
-		WaitingFor:   wait.ForListeningPort("8123/tcp"),
+		Cmd: []string{
+			"-host", "0.0.0.0", "-port", "8123",
+			"-initial-queue", cloudTasksQueueNames[0],
+			"-initial-queue", cloudTasksQueueNames[1],
+			// Lets PurgeQueue (called from resetCloudTasks) also forget previously-used task names,
+			// not just pending tasks - that's what frees up deterministic names for reuse across tests.
+			"-hard-reset-on-purge-queue",
+		},
+		WaitingFor: wait.ForListeningPort("8123/tcp"),
 	}
 
 	container, err := testcontainers.GenericContainer(ctx, testcontainers.GenericContainerRequest{
@@ -98,6 +118,18 @@ func (s *FunctionalTestSuite) SetupSuite() {
 	s.Require().NoError(err)
 
 	s.cloudTasksClient = container
+
+	emulatorHost, err := container.Host(ctx)
+	s.Require().NoError(err)
+	emulatorPort, err := container.MappedPort(ctx, "8123")
+	s.Require().NoError(err)
+
+	s.cloudTasksAPI, err = cloudtasks.NewClient(ctx,
+		option.WithEndpoint(fmt.Sprintf("%s:%s", emulatorHost, emulatorPort.Port())),
+		option.WithoutAuthentication(),
+		option.WithGRPCDialOption(grpc.WithTransportCredentials(insecure.NewCredentials())),
+	)
+	s.Require().NoError(err)
 
 	s.T().Log("starting smoker container...")
 
@@ -203,6 +235,10 @@ func (s *FunctionalTestSuite) TearDownSuite() {
 		_ = s.appContainer.Terminate(ctx)
 	}
 
+	if s.cloudTasksAPI != nil {
+		_ = s.cloudTasksAPI.Close()
+	}
+
 	if s.db != nil {
 		_ = s.db.Close()
 	}
@@ -232,6 +268,7 @@ func (s *FunctionalTestSuite) TearDownSuite() {
 func (s *FunctionalTestSuite) SetupTest() {
 	s.cleanDatabase()
 	s.resetSmocker()
+	s.resetCloudTasks()
 }
 
 func (s *FunctionalTestSuite) runMigrations() error {
@@ -288,6 +325,15 @@ func (s *FunctionalTestSuite) resetSmocker() {
 	defer resp.Body.Close()
 
 	s.Require().Equal(http.StatusOK, resp.StatusCode, "failed to reset smocker")
+}
+
+func (s *FunctionalTestSuite) resetCloudTasks() {
+	ctx := context.Background()
+
+	for _, queueName := range cloudTasksQueueNames {
+		_, err := s.cloudTasksAPI.PurgeQueue(ctx, &cloudtaskspb.PurgeQueueRequest{Name: queueName})
+		s.Require().NoError(err, "failed to purge queue: "+queueName)
+	}
 }
 
 func (s *FunctionalTestSuite) DB() *sqlx.DB {

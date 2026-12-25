@@ -40,7 +40,6 @@ func TestResultCheckerService_CheckProviderMatchResult(t *testing.T) {
 		r.Provider = "fotmob"
 		r.ProviderMatchID = fmt.Sprintf("%d", providerAPIMatchID)
 		r.StartsAt = startsAt
-		// Fixed, not FakeProviderMatch's random default, so isProviderMatchTerminal doesn't flakily short-circuit the normal path.
 		r.Status = models.StatusMatchInProgress
 	})
 
@@ -78,9 +77,25 @@ func TestResultCheckerService_CheckProviderMatchResult(t *testing.T) {
 	expectedProviderMatchCancelled := providerAPIMatchCancelled.ToProviderMatch(matchID, "fotmob")
 	expectedProviderMatchNotStarted := providerAPIMatchNotStarted.ToProviderMatch(matchID, "fotmob")
 
-	// Used when the provider match isn't found and when retries are exhausted - both mark it unknown.
+	// What Save returns for each: the same data, but with the existing row's ID - CheckProviderMatchResult
+	// now keeps using Save's return value afterwards, instead of the pre-call provider match.
+	savedProviderMatchFinished := expectedProviderMatchFinished
+	savedProviderMatchFinished.ID = providerMatchID
+	savedProviderMatchInProgress := expectedProviderMatchInProgress
+	savedProviderMatchInProgress.ID = providerMatchID
+	savedProviderMatchCancelled := expectedProviderMatchCancelled
+	savedProviderMatchCancelled.ID = providerMatchID
+	savedProviderMatchNotStarted := expectedProviderMatchNotStarted
+	savedProviderMatchNotStarted.ID = providerMatchID
+
+	// Used when the provider match isn't found - marks it unknown.
 	expectedProviderMatchUnknown := providerMatch
 	expectedProviderMatchUnknown.Status = models.StatusMatchUnknown
+
+	// Used when retries are exhausted - marks the freshly saved provider match unknown, not the
+	// stale one from before this check's own provider call.
+	expectedProviderMatchUnknownAfterRetries := savedProviderMatchInProgress
+	expectedProviderMatchUnknownAfterRetries.Status = models.StatusMatchUnknown
 
 	// Already has a final answer, so the entry point should skip calling the provider again.
 	terminalProviderMatch := providerMatch
@@ -164,7 +179,7 @@ func TestResultCheckerService_CheckProviderMatchResult(t *testing.T) {
 				t.Helper()
 				m := mocks.NewProviderMatchRepository(t)
 				m.On("FindByID", ctx, providerMatchID).Return(&providerMatch, nil).Once()
-				m.On("Save", ctx, expectedProviderMatchFinished).Return(&models.ProviderMatch{}, nil).Once()
+				m.On("Save", ctx, expectedProviderMatchFinished).Return(&savedProviderMatchFinished, nil).Once()
 				m.On("ListByMatchID", ctx, matchID).Return([]models.ProviderMatch{expectedProviderMatchFinished}, nil).Once()
 				return m
 			},
@@ -420,7 +435,7 @@ func TestResultCheckerService_CheckProviderMatchResult(t *testing.T) {
 				t.Helper()
 				m := mocks.NewProviderMatchRepository(t)
 				m.On("FindByID", ctx, providerMatchID).Return(&providerMatch, nil).Once()
-				m.On("Save", ctx, expectedProviderMatchCancelled).Return(&models.ProviderMatch{}, nil).Once()
+				m.On("Save", ctx, expectedProviderMatchCancelled).Return(&savedProviderMatchCancelled, nil).Once()
 				m.On("ListByMatchID", ctx, matchID).Return([]models.ProviderMatch{expectedProviderMatchCancelled}, nil).Once()
 				return m
 			},
@@ -452,7 +467,7 @@ func TestResultCheckerService_CheckProviderMatchResult(t *testing.T) {
 				t.Helper()
 				m := mocks.NewProviderMatchRepository(t)
 				m.On("FindByID", ctx, providerMatchID).Return(&providerMatch, nil).Once()
-				m.On("Save", ctx, expectedProviderMatchCancelled).Return(&models.ProviderMatch{}, nil).Once()
+				m.On("Save", ctx, expectedProviderMatchCancelled).Return(&savedProviderMatchCancelled, nil).Once()
 				m.On("ListByMatchID", ctx, matchID).Return([]models.ProviderMatch{expectedProviderMatchCancelled}, nil).Once()
 				return m
 			},
@@ -487,7 +502,7 @@ func TestResultCheckerService_CheckProviderMatchResult(t *testing.T) {
 				t.Helper()
 				m := mocks.NewProviderMatchRepository(t)
 				m.On("FindByID", ctx, providerMatchID).Return(&providerMatch, nil).Once()
-				m.On("Save", ctx, expectedProviderMatchInProgress).Return(&models.ProviderMatch{}, nil).Once()
+				m.On("Save", ctx, expectedProviderMatchInProgress).Return(&savedProviderMatchInProgress, nil).Once()
 				return m
 			},
 			matchRepository: func(t *testing.T) *mocks.MatchRepository {
@@ -524,8 +539,8 @@ func TestResultCheckerService_CheckProviderMatchResult(t *testing.T) {
 				t.Helper()
 				m := mocks.NewProviderMatchRepository(t)
 				m.On("FindByID", ctx, providerMatchID).Return(&providerMatch, nil).Once()
-				m.On("Save", ctx, expectedProviderMatchInProgress).Return(&models.ProviderMatch{}, nil).Once()
-				m.On("Save", ctx, expectedProviderMatchUnknown).Return(nil, unexpectedErr).Once()
+				m.On("Save", ctx, expectedProviderMatchInProgress).Return(&savedProviderMatchInProgress, nil).Once()
+				m.On("Save", ctx, expectedProviderMatchUnknownAfterRetries).Return(nil, unexpectedErr).Once()
 				return m
 			},
 			matchRepository: func(t *testing.T) *mocks.MatchRepository {
@@ -562,9 +577,9 @@ func TestResultCheckerService_CheckProviderMatchResult(t *testing.T) {
 				t.Helper()
 				m := mocks.NewProviderMatchRepository(t)
 				m.On("FindByID", ctx, providerMatchID).Return(&providerMatch, nil).Once()
-				m.On("Save", ctx, expectedProviderMatchInProgress).Return(&models.ProviderMatch{}, nil).Once()
-				m.On("Save", ctx, expectedProviderMatchUnknown).Return(&models.ProviderMatch{}, nil).Once()
-				m.On("ListByMatchID", ctx, matchID).Return([]models.ProviderMatch{expectedProviderMatchUnknown}, nil).Once()
+				m.On("Save", ctx, expectedProviderMatchInProgress).Return(&savedProviderMatchInProgress, nil).Once()
+				m.On("Save", ctx, expectedProviderMatchUnknownAfterRetries).Return(&models.ProviderMatch{}, nil).Once()
+				m.On("ListByMatchID", ctx, matchID).Return([]models.ProviderMatch{expectedProviderMatchUnknownAfterRetries}, nil).Once()
 				return m
 			},
 			matchRepository: func(t *testing.T) *mocks.MatchRepository {
@@ -601,7 +616,7 @@ func TestResultCheckerService_CheckProviderMatchResult(t *testing.T) {
 				t.Helper()
 				m := mocks.NewProviderMatchRepository(t)
 				m.On("FindByID", ctx, providerMatchID).Return(&providerMatch, nil).Once()
-				m.On("Save", ctx, expectedProviderMatchInProgress).Return(&models.ProviderMatch{}, nil).Once()
+				m.On("Save", ctx, expectedProviderMatchInProgress).Return(&savedProviderMatchInProgress, nil).Once()
 				return m
 			},
 			matchRepository: func(t *testing.T) *mocks.MatchRepository {
@@ -646,7 +661,7 @@ func TestResultCheckerService_CheckProviderMatchResult(t *testing.T) {
 				t.Helper()
 				m := mocks.NewProviderMatchRepository(t)
 				m.On("FindByID", ctx, providerMatchID).Return(&providerMatch, nil).Once()
-				m.On("Save", ctx, expectedProviderMatchInProgress).Return(&models.ProviderMatch{}, nil).Once()
+				m.On("Save", ctx, expectedProviderMatchInProgress).Return(&savedProviderMatchInProgress, nil).Once()
 				return m
 			},
 			matchRepository: func(t *testing.T) *mocks.MatchRepository {
@@ -697,7 +712,7 @@ func TestResultCheckerService_CheckProviderMatchResult(t *testing.T) {
 				t.Helper()
 				m := mocks.NewProviderMatchRepository(t)
 				m.On("FindByID", ctx, providerMatchID).Return(&providerMatch, nil).Once()
-				m.On("Save", ctx, expectedProviderMatchInProgress).Return(&models.ProviderMatch{}, nil).Once()
+				m.On("Save", ctx, expectedProviderMatchInProgress).Return(&savedProviderMatchInProgress, nil).Once()
 				m.On("ListByMatchID", ctx, matchID).Return([]models.ProviderMatch{expectedProviderMatchInProgress}, nil).Once()
 				return m
 			},
@@ -748,7 +763,7 @@ func TestResultCheckerService_CheckProviderMatchResult(t *testing.T) {
 				t.Helper()
 				m := mocks.NewProviderMatchRepository(t)
 				m.On("FindByID", ctx, providerMatchID).Return(&providerMatch, nil).Once()
-				m.On("Save", ctx, expectedProviderMatchNotStarted).Return(&models.ProviderMatch{}, nil).Once()
+				m.On("Save", ctx, expectedProviderMatchNotStarted).Return(&savedProviderMatchNotStarted, nil).Once()
 				m.On("ListByMatchID", ctx, matchID).Return([]models.ProviderMatch{expectedProviderMatchNotStarted}, nil).Once()
 				return m
 			},
@@ -801,7 +816,7 @@ func TestResultCheckerService_CheckProviderMatchResult(t *testing.T) {
 				t.Helper()
 				m := mocks.NewProviderMatchRepository(t)
 				m.On("FindByID", ctx, providerMatchID).Return(&providerMatch, nil).Once()
-				m.On("Save", ctx, expectedProviderMatchNotStarted).Return(&models.ProviderMatch{}, nil).Once()
+				m.On("Save", ctx, expectedProviderMatchNotStarted).Return(&savedProviderMatchNotStarted, nil).Once()
 				return m
 			},
 			matchRepository: func(t *testing.T) *mocks.MatchRepository {
@@ -838,7 +853,7 @@ func TestResultCheckerService_CheckProviderMatchResult(t *testing.T) {
 				t.Helper()
 				m := mocks.NewProviderMatchRepository(t)
 				m.On("FindByID", ctx, providerMatchID).Return(&providerMatch, nil).Once()
-				m.On("Save", ctx, expectedProviderMatchNotStarted).Return(&models.ProviderMatch{}, nil).Once()
+				m.On("Save", ctx, expectedProviderMatchNotStarted).Return(&savedProviderMatchNotStarted, nil).Once()
 				return m
 			},
 			matchRepository: func(t *testing.T) *mocks.MatchRepository {
@@ -875,7 +890,7 @@ func TestResultCheckerService_CheckProviderMatchResult(t *testing.T) {
 				t.Helper()
 				m := mocks.NewProviderMatchRepository(t)
 				m.On("FindByID", ctx, providerMatchID).Return(&providerMatch, nil).Once()
-				m.On("Save", ctx, expectedProviderMatchFinished).Return(&models.ProviderMatch{}, nil).Once()
+				m.On("Save", ctx, expectedProviderMatchFinished).Return(&savedProviderMatchFinished, nil).Once()
 				m.On("ListByMatchID", ctx, matchID).Return([]models.ProviderMatch{expectedProviderMatchFinished}, nil).Once()
 				return m
 			},
@@ -908,7 +923,7 @@ func TestResultCheckerService_CheckProviderMatchResult(t *testing.T) {
 				t.Helper()
 				m := mocks.NewProviderMatchRepository(t)
 				m.On("FindByID", ctx, providerMatchID).Return(&providerMatch, nil).Once()
-				m.On("Save", ctx, expectedProviderMatchFinished).Return(&models.ProviderMatch{}, nil).Once()
+				m.On("Save", ctx, expectedProviderMatchFinished).Return(&savedProviderMatchFinished, nil).Once()
 				m.On("ListByMatchID", ctx, matchID).Return(nil, unexpectedErr).Once()
 				return m
 			},
@@ -940,7 +955,7 @@ func TestResultCheckerService_CheckProviderMatchResult(t *testing.T) {
 				t.Helper()
 				m := mocks.NewProviderMatchRepository(t)
 				m.On("FindByID", ctx, providerMatchID).Return(&providerMatch, nil).Once()
-				m.On("Save", ctx, expectedProviderMatchFinished).Return(&models.ProviderMatch{}, nil).Once()
+				m.On("Save", ctx, expectedProviderMatchFinished).Return(&savedProviderMatchFinished, nil).Once()
 				m.On("ListByMatchID", ctx, matchID).Return([]models.ProviderMatch{expectedProviderMatchFinished}, nil).Once()
 				return m
 			},
@@ -974,7 +989,7 @@ func TestResultCheckerService_CheckProviderMatchResult(t *testing.T) {
 				t.Helper()
 				m := mocks.NewProviderMatchRepository(t)
 				m.On("FindByID", ctx, providerMatchID).Return(&providerMatch, nil).Once()
-				m.On("Save", ctx, expectedProviderMatchFinished).Return(&models.ProviderMatch{}, nil).Once()
+				m.On("Save", ctx, expectedProviderMatchFinished).Return(&savedProviderMatchFinished, nil).Once()
 				m.On("ListByMatchID", ctx, matchID).Return([]models.ProviderMatch{expectedProviderMatchFinished}, nil).Once()
 				return m
 			},
@@ -1013,7 +1028,7 @@ func TestResultCheckerService_CheckProviderMatchResult(t *testing.T) {
 				t.Helper()
 				m := mocks.NewProviderMatchRepository(t)
 				m.On("FindByID", ctx, providerMatchID).Return(&providerMatch, nil).Once()
-				m.On("Save", ctx, expectedProviderMatchFinished).Return(&models.ProviderMatch{}, nil).Once()
+				m.On("Save", ctx, expectedProviderMatchFinished).Return(&savedProviderMatchFinished, nil).Once()
 				m.On("ListByMatchID", ctx, matchID).Return([]models.ProviderMatch{expectedProviderMatchFinished}, nil).Once()
 				return m
 			},
@@ -1059,7 +1074,7 @@ func TestResultCheckerService_CheckProviderMatchResult(t *testing.T) {
 				t.Helper()
 				m := mocks.NewProviderMatchRepository(t)
 				m.On("FindByID", ctx, providerMatchID).Return(&providerMatch, nil).Once()
-				m.On("Save", ctx, expectedProviderMatchFinished).Return(&models.ProviderMatch{}, nil).Once()
+				m.On("Save", ctx, expectedProviderMatchFinished).Return(&savedProviderMatchFinished, nil).Once()
 				m.On("ListByMatchID", ctx, matchID).Return([]models.ProviderMatch{expectedProviderMatchFinished}, nil).Once()
 				return m
 			},
@@ -1105,7 +1120,7 @@ func TestResultCheckerService_CheckProviderMatchResult(t *testing.T) {
 				t.Helper()
 				m := mocks.NewProviderMatchRepository(t)
 				m.On("FindByID", ctx, providerMatchID).Return(&providerMatch, nil).Once()
-				m.On("Save", ctx, expectedProviderMatchFinished).Return(&models.ProviderMatch{}, nil).Once()
+				m.On("Save", ctx, expectedProviderMatchFinished).Return(&savedProviderMatchFinished, nil).Once()
 				m.On("ListByMatchID", ctx, matchID).Return([]models.ProviderMatch{expectedProviderMatchFinished}, nil).Once()
 				return m
 			},
