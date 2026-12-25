@@ -92,7 +92,7 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_ProviderMatchNotFou
 	s.Equal(string(models.CodeResourceNotFound), response.Code)
 }
 
-func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_MatchNotScheduled() {
+func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_ProviderMatchAlreadyFinal() {
 	teamSeeds := testutils.SetupTeamsWithRelations(s.T(), s.db)
 
 	match := testutils.CreateMatch(s.T(), s.db, repository.Match{
@@ -101,9 +101,13 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_MatchNotScheduled()
 		AwayTeamID:   uint(teamSeeds[1].TeamID),
 		ResultStatus: string(models.Cancelled),
 	})
+	// Status is already final (cancelled), so the check should skip calling the provider entirely
+	// and go straight to reconciling - nothing here mocks the provider's HTTP endpoint, so a call
+	// to it would fail the test.
 	providerMatch := testutils.CreateProviderMatch(s.T(), s.db, testutils.FakeRepositoryProviderMatch(func(pm *repository.ProviderMatch) {
 		pm.MatchID = match.ID
 		pm.StartsAt = match.StartsAt
+		pm.Status = string(models.StatusMatchCancelled)
 	}))
 
 	requestPayload := handler.TriggerProviderResultCheckRequest{ProviderMatchID: providerMatch.ID}
@@ -281,6 +285,8 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_MatchNotFoundInProv
 
 	s.Require().Equal(http.StatusNoContent, resp.StatusCode)
 
+	// Not found doesn't imply cancelled anymore - with a single provider giving up, there's
+	// nothing left to confirm either outcome, so the match is exhausted, not cancelled.
 	matches := testutils.ListMatches(s.T(), s.db)
 	s.Equal([]repository.Match{
 		{
@@ -288,7 +294,7 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_MatchNotFoundInProv
 			HomeTeamID:   match.HomeTeamID,
 			AwayTeamID:   match.AwayTeamID,
 			StartsAt:     match.StartsAt,
-			ResultStatus: string(models.Cancelled),
+			ResultStatus: string(models.Exhausted),
 			CreatedAt:    match.CreatedAt,
 			UpdatedAt:    matches[0].UpdatedAt,
 		},
@@ -367,9 +373,19 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_MatchFoundWithUnexp
 
 	s.Require().Equal(http.StatusNoContent, resp.StatusCode)
 
-	// Match is left untouched: an unexpected provider status is only logged, not written to Match.
+	// A confident provider cancellation reconciles the match to cancelled.
 	matches := testutils.ListMatches(s.T(), s.db)
-	s.Equal([]repository.Match{match}, matches)
+	s.Equal([]repository.Match{
+		{
+			ID:           match.ID,
+			HomeTeamID:   match.HomeTeamID,
+			AwayTeamID:   match.AwayTeamID,
+			StartsAt:     match.StartsAt,
+			ResultStatus: string(models.Cancelled),
+			CreatedAt:    match.CreatedAt,
+			UpdatedAt:    matches[0].UpdatedAt,
+		},
+	}, matches)
 
 	providerMatches := testutils.ListProviderMatches(s.T(), s.db)
 	providerStatus := "Canc."
@@ -478,7 +494,7 @@ func (s *FunctionalTestSuite) TestTriggerProviderResultCheck_MatchNotFinished() 
 			ProviderMatchID: &providerMatch.ID,
 			Name:            fmt.Sprintf("projects/test-project/locations/europe-west3/queues/check-result/tasks/provider-match-%d-attempt-2", providerMatch.ID),
 			AttemptNumber:   checkResultTask.AttemptNumber + 1,
-			ExecuteAt:       providerMatches[0].StartsAt.Add(115 * time.Minute).Add(5 * time.Minute),
+			ExecuteAt:       checkResultTask.ExecuteAt.Add(5 * time.Minute),
 			CreatedAt:       checkResultTask.CreatedAt,
 			UpdatedAt:       checkResultTasks[0].UpdatedAt,
 		},

@@ -143,6 +143,7 @@ func toDomainCheckResultTask(t CheckResultTask) models.CheckResultTask {
 		ProviderMatchID: t.ProviderMatchID,
 		Name:            t.Name,
 		AttemptNumber:   t.AttemptNumber,
+		ExecuteAt:       t.ExecuteAt,
 	}
 }
 

@@ -77,7 +77,7 @@ type SubscriptionStatus string
 
 const (
 	PendingSub         SubscriptionStatus = "pending"
-	SchedulingErrorSub SubscriptionStatus = "scheduling_error"
+	SchedulingErrorSub SubscriptionStatus = "scheduling_error" // unable to schedule a task to notify subscription
 	SuccessfulSub      SubscriptionStatus = "successful"
 	SubscriberErrorSub SubscriptionStatus = "subscriber_error"
 )

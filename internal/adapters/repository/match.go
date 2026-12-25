@@ -88,6 +88,29 @@ func (r *MatchRepository) Save(ctx context.Context, id *uint, match models.Match
 	return &domain, nil
 }
 
+// FinalizeIfPending applies match only if the row is currently pending, reporting whether it did -
+// this is what lets concurrent providers' reconciliation attempts race safely: whoever's write
+// lands first wins, the rest no-op instead of overwriting it.
+func (r *MatchRepository) FinalizeIfPending(ctx context.Context, id uint, match models.Match) (bool, error) {
+	toUpdate := map[string]interface{}{
+		"result_status": string(match.ResultStatus),
+	}
+	if match.HomeScore != nil && match.AwayScore != nil {
+		toUpdate["home_score"] = *match.HomeScore
+		toUpdate["away_score"] = *match.AwayScore
+	}
+
+	result := r.db.WithContext(ctx).Model(&Match{}).
+		Where("id = ?", id).
+		Where("result_status = ?", string(models.Pending)).
+		Updates(toUpdate)
+	if result.Error != nil {
+		return false, fmt.Errorf("failed to finalize match: %w", result.Error)
+	}
+
+	return result.RowsAffected > 0, nil
+}
+
 func (r *MatchRepository) Update(ctx context.Context, id uint, match models.Match) (*models.Match, error) {
 	toUpdate := map[string]interface{}{
 		"result_status": string(match.ResultStatus),
