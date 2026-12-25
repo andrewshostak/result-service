@@ -10,12 +10,10 @@ import (
 
 func FakeRepositoryMatch(options ...Option[repository.Match]) repository.Match {
 	statuses := []models.ResultStatus{
-		models.NotScheduled,
-		models.Scheduled,
-		models.SchedulingError,
-		models.Received,
-		models.APIError,
+		models.Pending,
+		models.Resolved,
 		models.Cancelled,
+		models.Exhausted,
 	}
 
 	m := repository.Match{

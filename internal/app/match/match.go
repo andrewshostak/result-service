@@ -71,7 +71,7 @@ func (s *MatchService) Create(ctx context.Context, request models.CreateMatchReq
 			return match.ID, nil
 		}
 
-		if !s.isResultCheckNotScheduled(*match) {
+		if !s.isResultCheckExhausted(*match) {
 			return 0, models.NewUnprocessableContentError(errors.New(fmt.Sprintf("match already exists with result status: %s", match.ResultStatus)))
 		}
 	}
@@ -81,11 +81,12 @@ func (s *MatchService) Create(ctx context.Context, request models.CreateMatchReq
 		matchID = &match.ID
 	}
 
+	// exhausted until proven otherwise: if scheduling fails below, nothing will ever retry it.
 	match, err = s.matchRepository.Save(ctx, matchID, models.Match{
 		HomeTeamID:   aliasHome.TeamID,
 		AwayTeamID:   aliasAway.TeamID,
 		StartsAt:     request.StartsAt,
-		ResultStatus: models.NotScheduled,
+		ResultStatus: models.Exhausted,
 	})
 	if err != nil {
 		return 0, fmt.Errorf("failed to save match with team ids %d and %d starting at %s: %w", aliasHome.TeamID, aliasAway.TeamID, request.StartsAt, err)
@@ -96,9 +97,9 @@ func (s *MatchService) Create(ctx context.Context, request models.CreateMatchReq
 		return 0, models.NewUnprocessableContentError(errors.Join(providerErrors...))
 	}
 
-	_, err = s.matchRepository.Update(ctx, match.ID, models.Match{ResultStatus: models.Scheduled})
+	_, err = s.matchRepository.Update(ctx, match.ID, models.Match{ResultStatus: models.Pending})
 	if err != nil {
-		return 0, fmt.Errorf("failed to update match status to %s: %w", models.Scheduled, err)
+		return 0, fmt.Errorf("failed to update match status to %s: %w", models.Pending, err)
 	}
 
 	return match.ID, nil
@@ -197,11 +198,11 @@ func (s *MatchService) isResultCheckSchedulingAllowed(providerAPIMatch models.Pr
 }
 
 func (s *MatchService) isResultCheckScheduled(match models.Match) bool {
-	return match.ResultStatus == models.Scheduled
+	return match.ResultStatus == models.Pending
 }
 
-func (s *MatchService) isResultCheckNotScheduled(match models.Match) bool {
-	return match.ResultStatus == models.NotScheduled
+func (s *MatchService) isResultCheckExhausted(match models.Match) bool {
+	return match.ResultStatus == models.Exhausted
 }
 
 // earliestOf picks the earlier kickoff time to schedule the first check off: too early is

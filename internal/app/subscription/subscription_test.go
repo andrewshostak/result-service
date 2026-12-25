@@ -54,7 +54,7 @@ func TestSubscriptionService_Create(t *testing.T) {
 				m := mocks.NewMatchRepository(t)
 				m.On("One", ctx, models.Match{ID: matchID}).Return(&models.Match{
 					ID:           matchID,
-					ResultStatus: models.Received,
+					ResultStatus: models.Resolved,
 				}, nil).Once()
 				return m
 			},
@@ -68,7 +68,7 @@ func TestSubscriptionService_Create(t *testing.T) {
 				m := mocks.NewMatchRepository(t)
 				m.On("One", ctx, models.Match{ID: matchID}).Return(&models.Match{
 					ID:           matchID,
-					ResultStatus: models.Scheduled,
+					ResultStatus: models.Pending,
 				}, nil).Once()
 				return m
 			},
@@ -92,7 +92,7 @@ func TestSubscriptionService_Create(t *testing.T) {
 				m := mocks.NewMatchRepository(t)
 				m.On("One", ctx, models.Match{ID: matchID}).Return(&models.Match{
 					ID:           matchID,
-					ResultStatus: models.Scheduled,
+					ResultStatus: models.Pending,
 				}, nil).Once()
 				return m
 			},
@@ -115,7 +115,7 @@ func TestSubscriptionService_Create(t *testing.T) {
 				m := mocks.NewMatchRepository(t)
 				m.On("One", ctx, models.Match{ID: matchID}).Return(&models.Match{
 					ID:           matchID,
-					ResultStatus: models.Scheduled,
+					ResultStatus: models.Pending,
 				}, nil).Once()
 				return m
 			},

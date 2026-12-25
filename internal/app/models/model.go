@@ -52,12 +52,10 @@ type ProviderMatch struct {
 type ResultStatus string
 
 const (
-	NotScheduled    ResultStatus = "not_scheduled"
-	Scheduled       ResultStatus = "scheduled"
-	SchedulingError ResultStatus = "scheduling_error"
-	Received        ResultStatus = "received"
-	APIError        ResultStatus = "api_error"
-	Cancelled       ResultStatus = "cancelled"
+	Pending   ResultStatus = "pending"
+	Resolved  ResultStatus = "resolved"
+	Cancelled ResultStatus = "cancelled"
+	Exhausted ResultStatus = "exhausted"
 )
 
 type Match struct {
@@ -79,7 +77,7 @@ type SubscriptionStatus string
 
 const (
 	PendingSub         SubscriptionStatus = "pending"
-	SchedulingErrorSub SubscriptionStatus = "scheduling_error"
+	SchedulingErrorSub SubscriptionStatus = "scheduling_error" // unable to schedule a task to notify subscription
 	SuccessfulSub      SubscriptionStatus = "successful"
 	SubscriberErrorSub SubscriptionStatus = "subscriber_error"
 )

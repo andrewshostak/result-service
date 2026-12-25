@@ -82,7 +82,7 @@ func (s *FunctionalTestSuite) TestCreateMatch_Success() {
 			HomeTeamID:   teamSeeds[0].TeamID,
 			AwayTeamID:   teamSeeds[1].TeamID,
 			StartsAt:     requestStartsAt,
-			ResultStatus: string(models.Scheduled),
+			ResultStatus: string(models.Pending),
 			CreatedAt:    matches[0].CreatedAt,
 			UpdatedAt:    matches[0].UpdatedAt,
 		},
@@ -199,7 +199,7 @@ func (s *FunctionalTestSuite) TestCreateMatch_AlreadyExistsScheduled() {
 		StartsAt:     startsAt,
 		HomeTeamID:   teamSeeds[0].TeamID,
 		AwayTeamID:   teamSeeds[1].TeamID,
-		ResultStatus: string(models.Scheduled),
+		ResultStatus: string(models.Pending),
 	}
 	created := testutils.CreateMatch(s.T(), s.db, match)
 
@@ -251,7 +251,7 @@ func (s *FunctionalTestSuite) TestCreateMatch_AlreadyExistsNonScheduled() {
 		StartsAt:     startsAt,
 		HomeTeamID:   teamSeeds[0].TeamID,
 		AwayTeamID:   teamSeeds[1].TeamID,
-		ResultStatus: string(models.Received),
+		ResultStatus: string(models.Resolved),
 	}
 	_ = testutils.CreateMatch(s.T(), s.db, match)
 
@@ -286,7 +286,7 @@ func (s *FunctionalTestSuite) TestCreateMatch_AlreadyExistsNonScheduled() {
 	var response handler.ErrorResponse
 	err = json.Unmarshal(body, &response)
 	s.Require().NoError(err)
-	s.Contains(response.Error, "match already exists with result status: received")
+	s.Contains(response.Error, "match already exists with result status: resolved")
 	s.Equal(string(models.CodeUnprocessableContent), response.Code)
 
 	matches := testutils.ListMatches(s.T(), s.db)
@@ -433,7 +433,7 @@ func (s *FunctionalTestSuite) TestCreateMatch_MatchNotFoundInProviderAPI() {
 	s.Contains(response.Error, "match not found")
 	s.Equal(string(models.CodeUnprocessableContent), response.Code)
 
-	// The match row is saved as NotScheduled before providers are even tried (so a retry can find
+	// The match row is saved as Exhausted before providers are even tried (so a retry can find
 	// it) - it's not deleted when every provider fails to schedule it.
 	matches := testutils.ListMatches(s.T(), s.db)
 	s.Equal([]repository.Match{
@@ -442,7 +442,7 @@ func (s *FunctionalTestSuite) TestCreateMatch_MatchNotFoundInProviderAPI() {
 			HomeTeamID:   teamSeeds[0].TeamID,
 			AwayTeamID:   teamSeeds[1].TeamID,
 			StartsAt:     startsAt,
-			ResultStatus: string(models.NotScheduled),
+			ResultStatus: string(models.Exhausted),
 			CreatedAt:    matches[0].CreatedAt,
 			UpdatedAt:    matches[0].UpdatedAt,
 		},

@@ -29,12 +29,10 @@ func FakeAlias(options ...Option[models.Alias]) models.Alias {
 
 func FakeMatch(options ...Option[models.Match]) models.Match {
 	statuses := []models.ResultStatus{
-		models.NotScheduled,
-		models.Scheduled,
-		models.SchedulingError,
-		models.Received,
-		models.APIError,
+		models.Pending,
+		models.Resolved,
 		models.Cancelled,
+		models.Exhausted,
 	}
 
 	m := models.Match{

@@ -15,6 +15,34 @@ type MatchRepository struct {
 	mock.Mock
 }
 
+// FinalizeIfPending provides a mock function with given fields: ctx, id, _a2
+func (_m *MatchRepository) FinalizeIfPending(ctx context.Context, id uint, _a2 models.Match) (bool, error) {
+	ret := _m.Called(ctx, id, _a2)
+
+	if len(ret) == 0 {
+		panic("no return value specified for FinalizeIfPending")
+	}
+
+	var r0 bool
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, uint, models.Match) (bool, error)); ok {
+		return rf(ctx, id, _a2)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, uint, models.Match) bool); ok {
+		r0 = rf(ctx, id, _a2)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, uint, models.Match) error); ok {
+		r1 = rf(ctx, id, _a2)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
 // One provides a mock function with given fields: ctx, search
 func (_m *MatchRepository) One(ctx context.Context, search models.Match) (*models.Match, error) {
 	ret := _m.Called(ctx, search)

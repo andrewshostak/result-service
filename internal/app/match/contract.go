@@ -19,6 +19,7 @@ type MatchRepository interface {
 	One(ctx context.Context, search models.Match) (*models.Match, error)
 	Save(ctx context.Context, id *uint, match models.Match) (*models.Match, error)
 	Update(ctx context.Context, id uint, match models.Match) (*models.Match, error)
+	FinalizeIfPending(ctx context.Context, id uint, match models.Match) (bool, error)
 }
 
 type ProviderTeamRepository interface {
@@ -28,6 +29,7 @@ type ProviderTeamRepository interface {
 type ProviderMatchRepository interface {
 	Save(ctx context.Context, providerMatch models.ProviderMatch) (*models.ProviderMatch, error)
 	FindByID(ctx context.Context, id uint) (*models.ProviderMatch, error)
+	ListByMatchID(ctx context.Context, matchID uint) ([]models.ProviderMatch, error)
 }
 
 type CheckResultTaskRepository interface {
