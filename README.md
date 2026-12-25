@@ -107,14 +107,18 @@ Table names are pluralized. The tables `teams`, `aliases`, `provider-teams` are 
 
 #### Description of possible match `result_status` values:
 
-| `result_status`    | Description                                                                                                                                           |
-|--------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `not_scheduled`    | Match is created, but fixture creation or task scheduling fails                                                                                       |
-| `scheduled`        | Match is created and a task is scheduled. If there was an attempt to get a result but a match was not ended the status `scheduled` remains unchanged. |
-| `scheduling_error` | An attempt to reschedule task was unsuccessful.                                                                                                       |
-| `received`         | Match result is received.                                                                                                                             |
-| `api_error`        | Request to the provider to get match result was unsuccessful.                                                                                         |
-| `cancelled`        | Received a status from the provider indicates that match was canceled. No new task is rescheduled.                                                    |
+| `result_status` | Description                                                                                                               |
+|-----------------|---------------------------------------------------------------------------------------------------------------------------|
+| `pending`       | Match is created and at least one provider still has a result check scheduled.                                            |
+| `resolved`      | A provider confidently reported the match as finished; `home_score`/`away_score` are set. First provider to resolve wins. |
+| `cancelled`     | A provider confidently reported the match as cancelled. First provider to report it wins.                                 |
+| `exhausted`     | Every provider has exhausted its retries without ever reaching a confident result.                                        |
+
+Per-provider operational noise (API errors, scheduling errors, an individual provider giving up)
+never bubbles up to `Match.result_status` - it only ever lives on that provider's own
+`ProviderMatch`/`CheckResultTask` rows. `Match.result_status` is reconciled from all of a match's
+`ProviderMatch` rows every time any one of them changes: the first provider to confidently resolve
+or cancel the match wins permanently, and a later disagreeing provider is only logged, not acted on.
 
 #### Description of possible subscription `subscription_status` values:
 
@@ -157,18 +161,19 @@ API->>ResultService: Sends a request to create a match
 Activate ResultService
 ResultService->>ResultService: Gets team ids by aliases from the DB
 ResultService->>ResultService: Gets match by team ids and starting time from the DB
-alt match is found and result status is scheduled
+alt match is found and a result check is already scheduled (status pending)
     ResultService-->>API: Returns match response
 end
+ResultService->>ResultService: Saves match with status exhausted (until proven otherwise)
 ResultService->>+Provider: Requests match information
 Provider-->>-ResultService: Returns the match
-ResultService->>ResultService: Saves match with status not_scheduled and provider match to the DB
+ResultService->>ResultService: Saves provider match to the DB
 ResultService->>CloudTasks: Creates a task to check result with schedule-time (starting time + 115 minutes)
 Activate CloudTasks
 CloudTasks-->>ResultService: Returns task id
 Deactivate CloudTasks
 ResultService->>ResultService: Saves check result task to the DB
-ResultService->>ResultService: Updates match status to scheduled
+ResultService->>ResultService: Updates match status to pending
 ResultService-->>API: Returns match response
 Deactivate ResultService
 ```
@@ -182,7 +187,7 @@ participant ResultService as result-service
 API->>ResultService: Sends a request to create subscription
 Activate ResultService
 ResultService->>ResultService: Gets match from the DB
-alt Match result status in not scheduled
+alt Match result status is not pending
 ResultService-->>API: Returns error
 end
 ResultService->>ResultService: Saves subscription to the DB
@@ -197,7 +202,7 @@ sequenceDiagram
     participant CloudTasks as cloud-tasks
     participant ResultService as result-service
     participant Provider as provider
-    CloudTasks->>+ResultService: Sends a request to check match result
+    CloudTasks->>+ResultService: Sends a request to check provider match result
     ResultService->>+Provider: Requests match information
     Provider-->>-ResultService: Returns the match
     ResultService->>ResultService: Updates provider match data
@@ -205,8 +210,9 @@ sequenceDiagram
         ResultService->>CloudTasks: Creates a new task to check result with backoff
         ResultService-->>CloudTasks: Returns success
     end
-    ResultService->>ResultService: Gets all subscriptions of the match from the DB 
-    loop Each subscription
+    ResultService->>ResultService: Reconciles match status from all of its providers' data
+    ResultService->>ResultService: Gets all subscriptions of the match from the DB
+    loop Each subscription, once resolved
         ResultService->>CloudTasks: Create a task to notify subscriber
     end
     ResultService-->>-CloudTasks: Returns success
