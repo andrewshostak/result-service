@@ -1,0 +1,63 @@
+name: Deploy to Cloud Run
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-main
+  cancel-in-progress: false
+
+env:
+  REGION: europe-west3
+  SERVICE: result-service
+  IMAGE: europe-west3-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/result-service/result-service
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/${{ vars.GCP_PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github-pool/providers/github-provider
+          service_account: github-deployer@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker ${{ env.REGION }}-docker.pkg.dev --quiet
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ env.IMAGE }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Deploy to Cloud Run
+        run: |
+          gcloud run deploy ${{ env.SERVICE }} \
+            --project ${{ vars.GCP_PROJECT_ID }} \
+            --region ${{ env.REGION }} \
+            --image ${{ env.IMAGE }}:${{ github.sha }} \
+            --args="./bin/server" \
+            --memory 128Mi \
+            --cpu 1 \
+            --timeout 30 \
+            --ingress all \
+            --max-instances 1 \
+            --execution-environment gen1 \
+            --allow-unauthenticated \
+            --set-env-vars "PG_DATABASE=postgres,PG_PORT=6543,GIN_MODE=release,GOOGLE_CLOUD_REGION=${{ env.REGION }},TZ=UTC" \
+            --set-secrets "HASHED_API_KEYS=result-service-hashed-api-keys:latest,PG_HOST=result-service-pg-host:latest,PG_PASSWORD=result-service-pg-password:latest,PG_USER=result-service-pg-user:latest,SECRET_KEY=result-service-secret-key:latest,SUBSCRIPTION_ENCRYPTION_KEY=result-service-subscription-encryption-key:latest,GOOGLE_CLOUD_PROJECT_ID=result-service-google-cloud-project-id:latest,GOOGLE_CLOUD_TARGET_URL=result-service-google-cloud-target-url:latest,GOOGLE_CLOUD_SERVICE_ACCOUNT_EMAIL=result-service-google-cloud-service-account-email:latest"
