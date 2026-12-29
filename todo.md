@@ -1,6 +1,6 @@
 ## Improvements
 - [X] encode secret keys, do not store them in plain text
-- [ ] find a proper way of handling env secrets (remove secrets from `service.yaml`)
+- [X] find a proper way of handling env secrets (remove secrets from `service.yaml`)
 - [X] REST review follow-ups
   - [X] move `secret_key` out of the `DELETE /v1/subscriptions` query string into a request header (currently logged in plaintext via query params)
   - [X] make "not found" handling consistent in `SubscriptionService.Delete`: alias-not-found currently propagates `ResourceNotFoundError` -> 400, while match-not-found and subscription-not-found are swallowed to `nil` -> 204; unify all three as 404 (related to the `POST /v1/matches` 200/201 item above: "match not found" there isn't an error, it's the trigger to create one, but it still hides behind a single 200, same root symptom of one status code covering different outcomes)
@@ -10,7 +10,7 @@
   - [ ] schedule next check depending on match time (not +5 minutes since last check)
 - [ ] configure CI/CD in github
   - [ ] linter
-  - [ ] deploy
+  - [X] deploy
 - [ ] tests
   - [X] unit tests
     - [X] middlewares
@@ -27,6 +27,8 @@
 - [X] add error middleware (+remove logs from app layers)
 - [X] implement a custom timeout middleware
 - [X] configure connection pool
+- [X] add openapi docs
+- [ ] update readme
 
 ## Issues
 - [ ] race condition on concurrent subscription deletes for the same match - see docs/subscription-delete-race-condition.md

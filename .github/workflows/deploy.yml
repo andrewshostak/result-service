@@ -42,6 +42,7 @@ jobs:
           context: .
           push: true
           tags: ${{ env.IMAGE }}:${{ github.sha }}
+          provenance: false
           cache-from: type=gha
           cache-to: type=gha,mode=max
 

@@ -1,0 +1,293 @@
+openapi: 3.0.3
+info:
+  title: Result Service API
+  description: >
+    Service that tracks football matches and notifies subscribers of their results via webhook.
+  version: "1.0"
+
+servers:
+  - url: /v1
+
+tags:
+  - name: client
+    description: Endpoints intended for API clients of this service.
+  - name: internal
+    description: Internal endpoints triggered by scheduled/automated jobs, not intended for API clients.
+
+security:
+  - ApiKeyAuth: []
+
+paths:
+  /matches:
+    post:
+      tags: [client]
+      summary: Create a match
+      description: Creates a match by resolving the given team aliases and kickoff time against a result provider.
+      security:
+        - ApiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMatchRequest'
+      responses:
+        '200':
+          description: Match created (or already existing match resolved)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateMatchResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /subscriptions:
+    post:
+      tags: [client]
+      summary: Create a subscription
+      description: Subscribes a webhook URL to receive the result of a match once it is available.
+      security:
+        - ApiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSubscriptionRequest'
+      responses:
+        '204':
+          description: Subscription created
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      tags: [client]
+      summary: Delete a subscription
+      description: Deletes a subscription identified by match details, callback URL and the secret key it was created with.
+      security:
+        - ApiKeyAuth: []
+      parameters:
+        - name: starts_at
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+        - name: alias_home
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: alias_away
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: base_url
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: X-Secret-Key
+          in: header
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Subscription deleted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /aliases:
+    get:
+      tags: [client]
+      summary: Search aliases
+      description: Returns known team aliases matching the given search string.
+      security:
+        - ApiKeyAuth: []
+      parameters:
+        - name: search
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Matching aliases
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchAliasResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /triggers/provider-result-checks:
+    post:
+      tags: [internal]
+      summary: Trigger a provider match result check
+      description: >
+        Internal endpoint invoked by a scheduler to check a provider match's result
+        and reconcile it across providers. Not intended for API clients.
+      security:
+        - GoogleIdTokenAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TriggerProviderResultCheckRequest'
+      responses:
+        '204':
+          description: Result check processed
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /triggers/subscriber-notifications:
+    post:
+      tags: [internal]
+      summary: Trigger a subscriber notification
+      description: >
+        Internal endpoint invoked by a scheduler to notify a subscriber about a match
+        result. Not intended for API clients.
+      security:
+        - GoogleIdTokenAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TriggerSubscriptionNotificationRequest'
+      responses:
+        '204':
+          description: Notification processed
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: Plain API key, compared against HMAC-SHA512-hashed keys configured on the server.
+    GoogleIdTokenAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Google-signed ID token
+      description: Used by Google Cloud Scheduler to authenticate internal trigger calls.
+
+  schemas:
+    CreateMatchRequest:
+      type: object
+      required: [starts_at, alias_home, alias_away]
+      properties:
+        starts_at:
+          type: string
+          format: date-time
+        alias_home:
+          type: string
+        alias_away:
+          type: string
+
+    CreateMatchResponse:
+      type: object
+      properties:
+        match_id:
+          type: integer
+
+    CreateSubscriptionRequest:
+      type: object
+      required: [match_id, url, secret_key]
+      properties:
+        match_id:
+          type: integer
+        url:
+          type: string
+          description: Webhook URL to be called with the match result.
+        secret_key:
+          type: string
+          description: >
+            Secret sent back to the subscriber as the Authorization header value when
+            notifying it of the match result, and later required to authorize deletion
+            of this subscription.
+
+    SearchAliasResponse:
+      type: object
+      properties:
+        aliases:
+          type: array
+          items:
+            type: string
+
+    TriggerProviderResultCheckRequest:
+      type: object
+      required: [provider_match_id]
+      properties:
+        provider_match_id:
+          type: integer
+
+    TriggerSubscriptionNotificationRequest:
+      type: object
+      required: [subscription_id]
+      properties:
+        subscription_id:
+          type: integer
+
+    ErrorResponse:
+      type: object
+      properties:
+        code:
+          type: string
+          enum:
+            - invalid_request
+            - resource_not_found
+            - unprocessable_content
+            - internal_server_error
+        error:
+          type: string
+
+  responses:
+    BadRequest:
+      description: Invalid request or referenced resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    UnprocessableContent:
+      description: Request is well-formed but cannot be processed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    InternalServerError:
+      description: Unexpected server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'

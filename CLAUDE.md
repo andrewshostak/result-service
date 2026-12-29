@@ -3,6 +3,12 @@
 - Go service with hexagonal architecture.
 - See README.md for the domain model.
 
+# API documentation
+
+Endpoints are documented in `docs/openapi.yaml`. Whenever an endpoint's parameters, request body,
+or response changes (including in `server.go` or the handlers under
+`internal/adapters/http/server/handler`), update `docs/openapi.yaml` to match.
+
 # Working conventions
 
 ## Go toolchain
