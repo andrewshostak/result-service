@@ -31,6 +31,13 @@ import (
 
 const subscriptionEncryptionKey = "i_am_an_encryption_key"
 
+const postgresAlias = "postgres"
+
+const (
+	cloudTasksEmulatorAlias = "cloud-tasks-emulator"
+	cloudTasksEmulatorPort  = "8123"
+)
+
 // Queues created on the emulator via -initial-queue - purged between tests to stop deterministic
 // task names (built from auto-incrementing, RESTART IDENTITY'd DB ids) from colliding across tests.
 var cloudTasksQueueNames = []string{
@@ -41,11 +48,11 @@ var cloudTasksQueueNames = []string{
 type FunctionalTestSuite struct {
 	suite.Suite
 
-	postgresContainer *postgres.PostgresContainer
-	appContainer      testcontainers.Container
-	cloudTasksClient  testcontainers.Container
-	smocker           testcontainers.Container
-	testNetwork       *testcontainers.DockerNetwork
+	postgresContainer   *postgres.PostgresContainer
+	appContainer        testcontainers.Container
+	cloudTasksContainer testcontainers.Container
+	smocker             testcontainers.Container
+	testNetwork         *testcontainers.DockerNetwork
 
 	db            *sqlx.DB
 	cloudTasksAPI *cloudtasks.Client
@@ -60,20 +67,74 @@ type FunctionalTestSuite struct {
 func (s *FunctionalTestSuite) SetupSuite() {
 	ctx := context.Background()
 
-	// create a shared Docker network
+	s.setupNetwork(ctx)
+	s.setupPostgres(ctx)
+	s.setupCloudTasks(ctx)
+	s.setupSmocker(ctx)
+	s.setupApplication(ctx)
+}
+
+// called once after all tests
+func (s *FunctionalTestSuite) TearDownSuite() {
+	ctx := context.Background()
+
+	// terminate containers in reverse order
+	if s.appContainer != nil {
+		s.T().Log("Stopping application container...")
+		_ = s.appContainer.Terminate(ctx)
+	}
+
+	if s.cloudTasksAPI != nil {
+		_ = s.cloudTasksAPI.Close()
+	}
+
+	if s.db != nil {
+		_ = s.db.Close()
+	}
+
+	if s.smocker != nil {
+		s.T().Log("Stopping smoker container...")
+		_ = s.smocker.Terminate(ctx)
+	}
+
+	if s.cloudTasksContainer != nil {
+		s.T().Log("Stopping cloud tasks container...")
+		_ = s.cloudTasksContainer.Terminate(ctx)
+	}
+
+	if s.postgresContainer != nil {
+		s.T().Log("Stopping PostgreSQL container...")
+		_ = s.postgresContainer.Terminate(ctx)
+	}
+
+	if s.testNetwork != nil {
+		s.T().Log("Removing test network...")
+		_ = s.testNetwork.Remove(ctx)
+	}
+}
+
+// called before each test
+func (s *FunctionalTestSuite) SetupTest() {
+	s.cleanDatabase()
+	s.resetSmocker()
+	s.resetCloudTasks()
+}
+
+func (s *FunctionalTestSuite) setupNetwork(ctx context.Context) {
 	nw, err := network.New(ctx)
 	s.Require().NoError(err)
 	s.testNetwork = nw
+}
 
+func (s *FunctionalTestSuite) setupPostgres(ctx context.Context) {
 	s.T().Log("starting postgresql container...")
 
-	// TODO: create separate functions for running each container
 	pgContainer, err := postgres.Run(ctx,
 		"postgres:15.4-alpine",
 		postgres.WithDatabase("postgres"),
 		postgres.WithUsername("postgres"),
 		postgres.WithPassword("postgres"),
-		network.WithNetwork([]string{"postgres"}, nw),
+		network.WithNetwork([]string{postgresAlias}, s.testNetwork),
 		postgres.BasicWaitStrategies(),
 	)
 	s.Require().NoError(err)
@@ -90,25 +151,27 @@ func (s *FunctionalTestSuite) SetupSuite() {
 	// run migrations
 	err = s.runMigrations()
 	s.Require().NoError(err)
+}
 
+func (s *FunctionalTestSuite) setupCloudTasks(ctx context.Context) {
 	s.T().Log("starting cloud-tasks-emulator container...")
 
 	reqEmulator := testcontainers.ContainerRequest{
 		Image:    "ghcr.io/aertje/cloud-tasks-emulator:2.0.1",
-		Networks: []string{nw.Name},
+		Networks: []string{s.testNetwork.Name},
 		NetworkAliases: map[string][]string{
-			nw.Name: {"cloud-tasks-emulator"},
+			s.testNetwork.Name: {cloudTasksEmulatorAlias},
 		},
-		ExposedPorts: []string{"8123/tcp"},
+		ExposedPorts: []string{cloudTasksEmulatorPort + "/tcp"},
 		Cmd: []string{
-			"-host", "0.0.0.0", "-port", "8123",
+			"-host", "0.0.0.0", "-port", cloudTasksEmulatorPort,
 			"-initial-queue", cloudTasksQueueNames[0],
 			"-initial-queue", cloudTasksQueueNames[1],
 			// Lets PurgeQueue (called from resetCloudTasks) also forget previously-used task names,
 			// not just pending tasks - that's what frees up deterministic names for reuse across tests.
 			"-hard-reset-on-purge-queue",
 		},
-		WaitingFor: wait.ForListeningPort("8123/tcp"),
+		WaitingFor: wait.ForListeningPort(cloudTasksEmulatorPort + "/tcp"),
 	}
 
 	container, err := testcontainers.GenericContainer(ctx, testcontainers.GenericContainerRequest{
@@ -117,11 +180,11 @@ func (s *FunctionalTestSuite) SetupSuite() {
 	})
 	s.Require().NoError(err)
 
-	s.cloudTasksClient = container
+	s.cloudTasksContainer = container
 
 	emulatorHost, err := container.Host(ctx)
 	s.Require().NoError(err)
-	emulatorPort, err := container.MappedPort(ctx, "8123")
+	emulatorPort, err := container.MappedPort(ctx, cloudTasksEmulatorPort)
 	s.Require().NoError(err)
 
 	s.cloudTasksAPI, err = cloudtasks.NewClient(ctx,
@@ -130,16 +193,18 @@ func (s *FunctionalTestSuite) SetupSuite() {
 		option.WithGRPCDialOption(grpc.WithTransportCredentials(insecure.NewCredentials())),
 	)
 	s.Require().NoError(err)
+}
 
+func (s *FunctionalTestSuite) setupSmocker(ctx context.Context) {
 	s.T().Log("starting smoker container...")
 
 	const smockerAlias = "smocker"
 	const smockerPort, smockerAdminPort = "8080", "8081"
 	smockerReq := testcontainers.ContainerRequest{
-		Image:    "thiht/smocker:latest",
-		Networks: []string{nw.Name},
+		Image:    "thiht/smocker:0.18.5",
+		Networks: []string{s.testNetwork.Name},
 		NetworkAliases: map[string][]string{
-			nw.Name: {smockerAlias},
+			s.testNetwork.Name: {smockerAlias},
 		},
 		ExposedPorts: []string{fmt.Sprintf("%s/tcp", smockerPort), fmt.Sprintf("%s/tcp", smockerAdminPort)},
 		WaitingFor:   wait.ForHTTP("/sessions").WithPort("8081/tcp"),
@@ -160,12 +225,15 @@ func (s *FunctionalTestSuite) SetupSuite() {
 
 	s.smocker = smockerContainer
 
-	adminHost, _ := smockerContainer.Host(ctx)
-	adminPort, _ := smockerContainer.MappedPort(ctx, smockerAdminPort)
+	adminHost, err := smockerContainer.Host(ctx)
+	s.Require().NoError(err)
+	adminPort, err := smockerContainer.MappedPort(ctx, smockerAdminPort)
+	s.Require().NoError(err)
 	s.smockerAdminURL = fmt.Sprintf("http://%s:%s", adminHost, adminPort.Port())
 	s.smockerBaseURL = fmt.Sprintf("http://%s:%s", smockerAlias, smockerPort)
+}
 
-	// start application container
+func (s *FunctionalTestSuite) setupApplication(ctx context.Context) {
 	s.T().Log("Starting application container...")
 
 	req := testcontainers.ContainerRequest{
@@ -174,12 +242,12 @@ func (s *FunctionalTestSuite) SetupSuite() {
 			Dockerfile:    "functionaltests/functional.Dockerfile",
 			PrintBuildLog: true,
 		},
-		Networks:     []string{nw.Name},
+		Networks:     []string{s.testNetwork.Name},
 		ExposedPorts: []string{"8080/tcp"},
 		Env: map[string]string{
 			"GIN_MODE": gin.TestMode,
 
-			"PG_HOST":     "postgres",
+			"PG_HOST":     postgresAlias,
 			"PG_PORT":     "5432",
 			"PG_PASSWORD": "postgres",
 
@@ -191,7 +259,7 @@ func (s *FunctionalTestSuite) SetupSuite() {
 			"GOOGLE_CLOUD_REGION":                "europe-west3",
 			"GOOGLE_CLOUD_TARGET_URL":            "http://localhost:8080",
 			"GOOGLE_CLOUD_SERVICE_ACCOUNT_EMAIL": "test-sa@test-project.iam.gserviceaccount.com",
-			"GOOGLE_CLOUD_TASKS_URL":             "cloud-tasks-emulator:8123",
+			"GOOGLE_CLOUD_TASKS_URL":             cloudTasksEmulatorAlias + ":" + cloudTasksEmulatorPort,
 			// better to have an absolute path. if it doesn't work - try google-test-credentials.json
 			"GOOGLE_APPLICATION_CREDENTIALS": "/app/google-test-credentials.json",
 		},
@@ -225,52 +293,6 @@ func (s *FunctionalTestSuite) SetupSuite() {
 	}
 }
 
-// called once after all tests
-func (s *FunctionalTestSuite) TearDownSuite() {
-	ctx := context.Background()
-
-	// terminate containers in reverse order
-	if s.appContainer != nil {
-		s.T().Log("Stopping application container...")
-		_ = s.appContainer.Terminate(ctx)
-	}
-
-	if s.cloudTasksAPI != nil {
-		_ = s.cloudTasksAPI.Close()
-	}
-
-	if s.db != nil {
-		_ = s.db.Close()
-	}
-
-	if s.smocker != nil {
-		s.T().Log("Stopping smoker container...")
-		_ = s.smocker.Terminate(ctx)
-	}
-
-	if s.cloudTasksClient != nil {
-		s.T().Log("Stopping cloud tasks container...")
-		_ = s.cloudTasksClient.Terminate(ctx)
-	}
-
-	if s.postgresContainer != nil {
-		s.T().Log("Stopping PostgreSQL container...")
-		_ = s.postgresContainer.Terminate(ctx)
-	}
-
-	if s.testNetwork != nil {
-		s.T().Log("Removing test network...")
-		_ = s.testNetwork.Remove(ctx)
-	}
-}
-
-// called before each test
-func (s *FunctionalTestSuite) SetupTest() {
-	s.cleanDatabase()
-	s.resetSmocker()
-	s.resetCloudTasks()
-}
-
 func (s *FunctionalTestSuite) runMigrations() error {
 	driver, err := migratepg.WithInstance(s.db.DB, &migratepg.Config{})
 	if err != nil {
@@ -282,8 +304,7 @@ func (s *FunctionalTestSuite) runMigrations() error {
 		return err
 	}
 
-	err = m.Up()
-	if errors.Is(err, migrate.ErrNoChange) {
+	if err := m.Up(); err != nil && !errors.Is(err, migrate.ErrNoChange) {
 		return err
 	}
 
